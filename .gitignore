@@ -1,0 +1,40 @@
+# ---- CMake build trees -----------------------------------------------------
+# build-gui / build-cli / build-rl / build-* are generated locally.
+build*/
+out/
+
+# ---- Compiler and linker output -------------------------------------------
+*.obj
+*.o
+*.exe
+*.dll
+*.lib
+*.a
+*.so
+*.dylib
+*.pdb
+*.ilk
+*.exp
+*.idb
+
+# ---- Visual Studio / VS Code ----------------------------------------------
+.vs/
+.vscode/
+*.user
+*.suo
+*.VC.db
+CMakeSettings.json
+
+# ---- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- Training output ------------------------------------------------------
+*.csv
+
+# ---- OS clutter -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
