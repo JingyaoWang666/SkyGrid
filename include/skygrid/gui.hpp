@@ -1,9 +1,13 @@
 #pragma once
+#include "skygrid/map_catalog.hpp"
+#include "skygrid/simulation.hpp"
+#include <functional>
+#include <memory>
 
 namespace sky {
-class ISimulation;
 struct OnlineMatchFactory;
-// The supplied instance is already initialized with seed and lives through the GUI loop.
-void runGui(ISimulation& simulation, unsigned seed);
-void runGui(ISimulation& simulation, unsigned seed, const OnlineMatchFactory& matches);
+using LocalSimulationFactory = std::function<std::unique_ptr<ISimulation>(unsigned, const MapTerrain&)>;
+
+void runGui(const LocalSimulationFactory& local, const std::vector<MapDefinition>& maps,
+            unsigned seed, const OnlineMatchFactory* matches = nullptr);
 }

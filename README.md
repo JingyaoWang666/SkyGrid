@@ -111,12 +111,14 @@ cmake --build build-gui -j
 
 | 按键 | 动作 |
 | --- | --- |
-| `Enter` | 单机对局（双方都由 AI 控制，可随时接管） |
-| `H` | 创建房间（本机作为房主与控制 A 方） |
+| `Enter` | 单机选图（双方由 AI 控制，可随时接管） |
+| `H` | 房主选图并建房（本机控制 A 方） |
 | `J` | 输入地址加入房间 |
 | `Esc` | 返回上一层 |
 
 菜单文字随窗口大小缩放；窗口默认 1500 × 940，会按显示器尺寸自动收窄，也可以自由拖拽缩放。
+
+选择 **Single player** 或 **Host match** 后，点击地图卡片即可开局或建房。悬停时卡片会放大，缩略图显示实际地形和双方基地。「正在开发...」卡片不可点击，按 `Esc` 可返回模式选择。加入房间时使用房主选定的地图。
 
 ### 对局中
 
@@ -132,7 +134,7 @@ cmake --build build-gui -j
 | `E`（携弹棋子） | 在当前格投放炸弹，下一 Tick 移动结算后起爆 |
 | `Space` | 暂停 / 继续 |
 | `N` | 暂停状态下单步推进一个 Tick |
-| `R` | 换一个随机种子重开 |
+| `R` | 换一个随机种子，在当前地图重开 |
 | `1` / `2` / `3` | 切换速度：慢（450 ms/Tick）、正常（220 ms）、快（80 ms） |
 | `F` | 切换 15× 阅读模式（放大棋盘查看细节） |
 | `W` `A` `S` `D` / 拖动鼠标中键 | 阅读模式下平移画面 |
@@ -144,7 +146,13 @@ cmake --build build-gui -j
 
 ### 棋盘与基地
 
-棋盘 24 × 14，A 方基地在 (0, 7)，B 方基地在 (23, 7)，双方基地初始 HP 均为 **100**。中间的 `#` 格是山脉和河道障碍：不遮挡视野，只阻挡移动和激光。开局每方各 3 枚棋子（三种类型各一），此后每 12 Tick 双方各补充 1 枚同类型棋子，每方上限 16 枚。
+棋盘 24 × 14，A 方基地在 (0, 7)，B 方基地在 (23, 7)，双方基地初始 HP 均为 **100**。障碍格会阻挡移动和激光，视野仍按距离计算。开局每方各 3 枚棋子（三种类型各一），此后每 12 Tick 双方各补充 1 枚同类型棋子，每方上限 16 枚。
+
+| 地图 | 障碍格 | 布局 |
+| --- | ---: | --- |
+| 峡谷 | 28 | 原版地形，中央障碍带留有通道 |
+| 平原 | 4 | 少量孤立障碍，大部分区域开阔 |
+| 山地 | 68 | 多组山体障碍，组间保留绕行路线 |
 
 ### 三类棋子
 
@@ -169,7 +177,7 @@ cmake --build build-gui -j
 ## 局域网双人对战
 
 1. 双方启动同一版本的游戏，连在同一个 Wi-Fi 或局域网。
-2. 房主选择 **Host match**，点 **Copy address** 把房间地址（形如 `192.168.1.20:47624`）发给对方。
+2. 房主选择 **Host match** 并点击地图卡片，再点 **Copy address** 把房间地址（形如 `192.168.1.20:47624`）发给对方。
 3. 加入方选择 **Join match**，地址框自动获得焦点：直接键入数字即可（输入法停在中文状态也能录入），也可按 `Ctrl+V` 或点 **Paste** 粘贴，按 `Enter` 或点 **Connect**。
 4. 连接成功后自动开局：房主控制 A 方，加入方控制 B 方，双方都可以接管己方棋子，也可以选中对手棋子查看状态。
 5. 对局中按 `M` 或点 **Back to menu** 返回；任一端退出，本局结束。
@@ -252,6 +260,7 @@ SkyGrid_v1/
 ├── .gitignore
 ├── include/skygrid/             # 公共头文件：接口契约
 │   ├── game_types.hpp           # 棋盘尺寸、Pos、Team、Kind
+│   ├── map_catalog.hpp          # 地图定义、障碍格与目录接口
 │   ├── simulation.hpp           # ISimulation / ITeamSimulation / IPlayerSimulation
 │   ├── policy.hpp               # IPolicy 策略契约、观测与动作定义
 │   ├── policy_catalog.hpp       # 策略注册表
@@ -261,8 +270,9 @@ SkyGrid_v1/
 │   ├── world_simulation.hpp     # WorldSimulation 工厂
 │   └── gui.hpp                  # runGui 入口
 ├── src/
-│   ├── gui.cpp                  # 启动菜单、房间界面、绘制、输入、动画
-│   ├── gui_main.cpp             # 创建默认仿真与联机会话并注入 GUI
+│   ├── gui.cpp                  # 启动菜单、地图弹窗、房间界面与对局交互
+│   ├── gui_main.cpp             # 向 GUI 注入地图目录和对局工厂
+│   ├── map_catalog.cpp          # 内置地图布局
 │   ├── world.cpp                # 规则核心：移动、伤害、广播、结算
 │   ├── world_simulation.cpp     # World → ISimulation / ITeamSimulation 适配器
 │   ├── simulation.cpp           # 枚举转字符串等公共实现
@@ -286,7 +296,9 @@ SkyGrid_v1/
 
 ## 架构说明
 
-`gui_main.cpp` 用 `makeWorldSimulation` / `makeTeamWorldSimulation` 造出仿真实例，再通过 `runGui` 注入界面；GUI 只认识接口，不直接依赖 `World`。联机时 GUI 拿到的是一份 `IOnlineMatch`，它同样实现 `IPlayerSimulation`，所以棋盘绘制与玩家输入两条路径在单机、联机下完全一致。
+`gui_main.cpp` 将地图目录和创建对局的工厂回调注入 `runGui`。GUI 选出地图后，单机工厂创建 `ISimulation`，房主工厂创建 `IOnlineMatch`。两者均提供 `IPlayerSimulation`，供棋盘绘制和玩家操作共用。命令行与训练的默认地图为峡谷。
+
+新增地图时，在 `src/map_catalog.cpp` 追加一项地图定义。选择界面自动生成预览，超过一页时自动分页。基地格、出生列和连通性要求见 [设计说明书的地图扩展一节](设计说明书.md#35-地图扩展)。
 
 | 接口 | 文件 | 职责 |
 | --- | --- | --- |
@@ -321,9 +333,6 @@ SkyGrid_v1/
 **Q：加入方连接超时？**
 先确认双方在同一网段、房主防火墙已放行该程序（专用网络），再用本机 `127.0.0.1:端口` 自测一次，排除程序本身问题。
 
-**Q：按 `M` 没反应？**
-`M` 由联机模块提供，只有在默认构建（`SKYGRID_NETWORK=ON`）下可用；关掉联机模块时请用界面上的 **Back to menu** 按钮。
-
 **Q：CLI 输出和 `examples/seed42.txt` 不一样？**
 样例来自早期规则版本，仅作历史对照，当前版本以实际运行结果为准。
 
@@ -341,6 +350,7 @@ SkyGrid_v1/
 | 依赖 | 版本 | 许可 | 用途 |
 | --- | --- | --- | --- |
 | [raylib](https://github.com/raysan5/raylib/tree/5.5) | 5.5 | zlib/libpng | 窗口、输入、绘制 |
+| [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) | 地图标签子集 | [SIL OFL 1.1](assets/map-font/OFL.txt) | 地图卡片上的中文字体 |
 | [CMake FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html) | CMake ≥ 3.20 | BSD-3-Clause | 依赖获取 |
 
 raylib 以源码形式随仓库放在 `third_party/raylib-5.5/`，其许可文本见该目录下的 `LICENSE`。项目自身源码未复制任何外部示例代码；GUI 的绘制与交互为独立实现。

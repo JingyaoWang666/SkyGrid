@@ -4,16 +4,15 @@
 
 int main() {
     constexpr unsigned seed = 42;
-    auto simulation = sky::makeWorldSimulation(seed);
 #ifdef SKYGRID_NETWORK_ENABLED
     const sky::OnlineMatchFactory matches{
-        [](unsigned matchSeed) {
-            return sky::hostMatch(sky::makeTeamWorldSimulation(matchSeed), matchSeed);
+        [](unsigned matchSeed, const sky::MapTerrain& terrain) {
+            return sky::hostMatch(sky::makeTeamWorldSimulation(matchSeed, terrain), matchSeed);
         },
         sky::joinMatch
     };
-    sky::runGui(*simulation, seed, matches);
+    sky::runGui(sky::makeWorldSimulation, sky::mapCatalog(), seed, &matches);
 #else
-    sky::runGui(*simulation, seed);
+    sky::runGui(sky::makeWorldSimulation, sky::mapCatalog(), seed);
 #endif
 }

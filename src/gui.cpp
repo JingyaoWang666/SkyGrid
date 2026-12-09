@@ -1,6 +1,7 @@
 #include "skygrid/gui.hpp"
 #include "skygrid/online_match.hpp"
 #include "skygrid/simulation.hpp"
+#include "map_font_data.hpp"
 #include "raylib.h"
 #include <algorithm>
 #include <array>
@@ -53,7 +54,9 @@ float ui = 1.f;
 // for labels. Drawing 12 px text from an 84 px atlas blurs the strokes away, so
 // small copy gets its own texture instead.
 Font regular{}, bold{}, mono{}, regularSmall{}, boldSmall{}, monoSmall{};
+Font mapFace{};
 std::vector<Font> ownedFonts;
+constexpr char InDevelopment[] = u8"正在开发...";
 
 // ---------------------------------------------------------------------------
 // Type
@@ -93,6 +96,25 @@ void loadFonts() {
     monoSmall = loadFace(monoPaths, 30);
 }
 
+void loadMapFont(const std::vector<MapDefinition>& maps) {
+    std::string titles = InDevelopment;
+    for (const auto& map : maps) titles += map.name;
+    std::vector<int> glyphs;
+    for (const char* next = titles.c_str(); *next;) {
+        int length = 0;
+        const int point = GetCodepointNext(next, &length);
+        if (std::find(glyphs.begin(), glyphs.end(), point) == glyphs.end())
+            glyphs.push_back(point);
+        next += length;
+    }
+    mapFace = LoadFontFromMemory(".ttf", MapFontData, static_cast<int>(sizeof(MapFontData)), 40,
+                                 glyphs.data(), static_cast<int>(glyphs.size()));
+    if (mapFace.texture.id && mapFace.texture.id != GetFontDefault().texture.id) {
+        SetTextureFilter(mapFace.texture, TEXTURE_FILTER_BILINEAR);
+        ownedFonts.push_back(mapFace);
+    }
+}
+
 Font& face(bool strong, float size) {
     if (size < 22.f) return strong ? boldSmall : regularSmall;
     return strong ? bold : regular;
@@ -120,6 +142,27 @@ void centerIn(Rectangle box, const std::string& text, float size, Color color,
           box.x + (box.width - textWidth(text, size, strong, track)) * .5f,
           box.y + (box.height - size) * .5f - ui,
           size, color, strong, track);
+}
+
+void centerMapName(Rectangle box, const char* name, const char* fallback, float size, Color color) {
+    if (!mapFace.texture.id) {
+        centerIn(box, fallback, size, color, true);
+        return;
+    }
+    for (const char* next = name; *next;) {
+        int length = 0;
+        const int point = GetCodepointNext(next, &length);
+        const auto glyph = GetGlyphInfo(mapFace, point);
+        if (glyph.value != point || glyph.advanceX <= 0) {
+            centerIn(box, fallback, size, color, true);
+            return;
+        }
+        next += length;
+    }
+    const Vector2 text = MeasureTextEx(mapFace, name, size, .8f * ui);
+    DrawTextEx(mapFace, name, {box.x + (box.width - text.x) * .5f,
+                              box.y + (box.height - text.y) * .5f},
+               size, .8f * ui, color);
 }
 
 void micro(const std::string& text, float x, float y, float size,
@@ -1076,7 +1119,7 @@ int drawEvents(Rectangle box, const Session& app) {
     return mode == (app.radioOnly ? 0 : 1) ? -1 : mode;
 }
 
-void drawFooter(const Session& app, float width, float height, bool hasMenu) {
+void drawFooter(const Session& app, float width, float height) {
     const float s = ui;
     const float y = height - 32.f * s;
     std::string hint = "Click a unit  /  Drag to box-select  /  Esc releases";
@@ -1089,7 +1132,7 @@ void drawFooter(const Session& app, float width, float height, bool hasMenu) {
     }
     label(hint, 22.f, y, 17.f * s, hintColor, false, .01f);
     std::string keys = app.online ? "F  15x" : "Space  Pause   N  Step   R  New seed   F  15x";
-    if (hasMenu) keys += "   M  Menu";
+    keys += "   M  Menu";
     right(keys,
           width - 22.f, y, 17.f * s, Secondary, false, .01f);
 }
@@ -1185,14 +1228,18 @@ void boardInput(const Layout& l, Session& app, float viewScale) {
     }
 }
 
-enum class MenuScreen { Modes, Host, Join };
-enum class MenuAction { None, Local, Host, OpenJoin, Connect, Back };
+enum class MenuScreen { Modes, Maps, Host, Join };
+enum class MenuAction { None, Local, Host, SelectMap, OpenJoin, Connect, Back };
 
 constexpr std::size_t MaxAddressLength = 21;
+constexpr std::size_t MapCardsPerPage = 4;
 constexpr float MenuCardHeight = 516.f;
 
 struct Menu {
     MenuScreen screen = MenuScreen::Modes;
+    std::size_t mapPage = 0, mapIndex = 0;
+    std::array<float, MapCardsPerPage> mapHover{};
+    bool hosting = false;
     std::string address, notice;
     std::size_t caret = 0, addressIndex = 0;
     bool focus = false, selectAll = false;
@@ -1548,7 +1595,7 @@ void drawMenuBackdrop(float width, float height) {
                        std::min(width, height) * .46f, Fade(Cyan, .08f), Fade(Cyan, 0));
 }
 
-void drawMenuChrome(float height, const MenuFrame& f, bool network) {
+void drawMenuChrome(float height, const MenuFrame& f, bool network, bool choosingMap) {
     const float s = f.s;
     const float left = f.form.x;
     const float top = 32.f * s;
@@ -1589,7 +1636,8 @@ void drawMenuChrome(float height, const MenuFrame& f, bool network) {
 
     const float hintSize = 17.f * s;
     const float y = height - 38.f * s;
-    label("ENTER select    ESC back", left, y, hintSize, Secondary, false, .02f);
+    label(choosingMap ? "Click a map    ESC back" : "ENTER select    ESC back",
+          left, y, hintSize, Secondary, false, .02f);
     right("SkyGrid V1.0   24 x 14 arena   220 ms tick", f.art.x + f.art.width, y, hintSize,
           Muted, false, .02f);
 }
@@ -1752,6 +1800,101 @@ MenuAction drawModesForm(const MenuFrame& f, const Menu& menu, bool network) {
     for (int i = 0; i < 3; ++i) {
         monoLabel(values[i], x + column * i, metaTop + 16.f * s, 19.f * s, Ink);
         label(captions[i], x + column * i, metaTop + 46.f * s, 12.5f * s, Muted, true, .14f);
+    }
+    return action;
+}
+
+void drawMapPreview(Rectangle box, const MapTerrain& terrain) {
+    const float cell = box.width / W;
+    DrawRectangleRec(box, Field);
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x) {
+            const bool blocked = terrain[y * W + x];
+            const Color ground = (x + y) % 2 ? Color{40, 58, 53, 255} : Color{36, 53, 49, 255};
+            DrawRectangleRec({box.x + x * cell, box.y + y * cell, cell - .65f, cell - .65f},
+                             blocked ? FieldText : ground);
+        }
+    }
+    const float baseY = box.y + (H / 2 + .5f) * cell;
+    DrawCircleV({box.x + .5f * cell, baseY}, cell * .36f, Cyan);
+    DrawCircleV({box.x + (W - .5f) * cell, baseY}, cell * .36f, Coral);
+}
+
+void drawMapCard(Rectangle box, const MapDefinition& map, bool hover) {
+    const float s = ui;
+    rounded({box.x, box.y + 4.f * s, box.width, box.height}, 14.f * s, Fade(Ink, .08f));
+    rounded(box, 14.f * s, hover ? Color{243, 248, 232, 255} : Paper);
+    outline(box, 14.f * s, hover ? 2.f * s : 1.f, hover ? LimeDeep : Border);
+
+    const float cell = box.width * .84f / W;
+    drawMapPreview({box.x + box.width * .08f, box.y + box.height * .12f,
+                    cell * W, cell * H}, map.blocked);
+    centerMapName({box.x, box.y + box.height * .65f, box.width, box.height * .16f},
+                  map.name, map.englishName, std::min(28.f * s, box.height * .16f), Ink);
+    const auto blocked = std::count(map.blocked.begin(), map.blocked.end(), true);
+    centerIn({box.x, box.y + box.height * .81f, box.width, box.height * .13f},
+             std::to_string(blocked) + " blocked cells", 15.f * s, Secondary);
+}
+
+MenuAction drawMapDialog(Menu& menu, const std::vector<MapDefinition>& maps,
+                         float width, float height) {
+    const float s = ui;
+    const float gap = 20.f * s;
+    const float padding = 32.f * s;
+    const float panelWidth = std::min(width - 72.f * s, 1112.f * s);
+    const float side = (panelWidth - 2.f * padding - (MapCardsPerPage - 1) * gap) / MapCardsPerPage;
+    const float panelHeight = side + 174.f * s;
+    const Rectangle panel{(width - panelWidth) * .5f, (height - panelHeight) * .5f,
+                          panelWidth, panelHeight};
+    const float left = panel.x + padding;
+    const float top = panel.y + 24.f * s;
+
+    DrawRectangleRec({0, 0, width, height}, Fade(Ink, .58f));
+    card(panel, 20.f);
+    label(menu.hosting ? "Host match" : "Single player", left, top, 17.f * s, Secondary);
+    label("Choose a map", left, top + 24.f * s, 38.f * s, Ink, true);
+    if (ghostButton({panel.x + panel.width - padding - 120.f * s, top,
+                     120.f * s, 42.f * s}, "Back   ESC") || IsKeyPressed(KEY_ESCAPE))
+        return MenuAction::Back;
+
+    const std::size_t pages = maps.size() / MapCardsPerPage + 1; // Includes the placeholder.
+    if (pages > 1) {
+        const float y = panel.y + panel.height - 50.f * s;
+        const bool previous = button({left, y, 100.f * s, 34.f * s}, "Previous",
+                                     false, menu.mapPage > 0);
+        const bool next = button({panel.x + panel.width - padding - 100.f * s, y,
+                                  100.f * s, 34.f * s}, "Next",
+                                 false, menu.mapPage + 1 < pages);
+        if (previous || next) {
+            menu.mapPage = previous ? menu.mapPage - 1 : menu.mapPage + 1;
+            menu.mapHover = {};
+        }
+        centerIn({left, y, panel.width - 2.f * padding, 34.f * s},
+                 std::to_string(menu.mapPage + 1) + " / " + std::to_string(pages),
+                 16.f * s, Secondary);
+    }
+
+    const std::size_t first = menu.mapPage * MapCardsPerPage;
+    const float blend = std::min(1.f, 16.f * GetFrameTime());
+    MenuAction action = MenuAction::None;
+    for (std::size_t slot = 0; slot < MapCardsPerPage && first + slot <= maps.size(); ++slot) {
+        const std::size_t index = first + slot;
+        const Rectangle box{left + slot * (side + gap), panel.y + 100.f * s, side, side};
+        if (index == maps.size()) {
+            rounded(box, 14.f * s, PaperDeep);
+            dashedRect(inset(box, 12.f * s), 6.f * s, 5.f * s, 1.f, Border);
+            centerMapName(box, InDevelopment, "In development...", 21.f * s, Secondary);
+            continue;
+        }
+
+        float& lift = menu.mapHover[slot];
+        const bool hover = over(grow(box, lift * 8.f * s));
+        lift += ((hover ? 1.f : 0.f) - lift) * blend;
+        drawMapCard(grow(box, lift * 8.f * s), maps[index], hover);
+        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            menu.mapIndex = index;
+            action = MenuAction::SelectMap;
+        }
     }
     return action;
 }
@@ -1949,8 +2092,8 @@ void drawMenuArt(const MenuFrame& f, const Menu& menu) {
           .01f);
 }
 
-MenuAction drawMenu(Menu& menu, const IOnlineMatch* match, bool network, float width,
-                    float height) {
+MenuAction drawMenu(Menu& menu, const std::vector<MapDefinition>& maps, const IOnlineMatch* match,
+                    bool network, float width, float height) {
     const MenuFrame f = menuFrame(width, height);
     ui = f.s;
     mouse = GetMousePosition();
@@ -1958,12 +2101,18 @@ MenuAction drawMenu(Menu& menu, const IOnlineMatch* match, bool network, float w
     swarm.update(width, height, GetFrameTime(), grow(f.form, keep), grow(f.art, keep));
     drawMenuBackdrop(width, height);
     swarm.draw();
-    drawMenuChrome(height, f, network);
+    drawMenuChrome(height, f, network, menu.screen == MenuScreen::Maps);
     drawMenuArt(f, menu);
 
     MenuAction action = MenuAction::None;
     card(f.form, 18.f);
-    if (menu.screen == MenuScreen::Modes) {
+    if (menu.screen == MenuScreen::Maps) {
+        const Vector2 pointer = mouse;
+        mouse = {-1.f, -1.f};
+        drawModesForm(f, menu, network);
+        mouse = pointer;
+        return drawMapDialog(menu, maps, width, height);
+    } else if (menu.screen == MenuScreen::Modes) {
         action = drawModesForm(f, menu, network);
         if (action == MenuAction::None) {
             if (IsKeyPressed(KEY_ENTER)) action = MenuAction::Local;
@@ -1979,8 +2128,10 @@ MenuAction drawMenu(Menu& menu, const IOnlineMatch* match, bool network, float w
         action = MenuAction::Back;
     return action;
 }
+}
 
-void runApplication(ISimulation& simulation, unsigned seed, const OnlineMatchFactory* matches) {
+void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<MapDefinition>& maps,
+                 unsigned seed, const OnlineMatchFactory* matches) {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(1500, 940, "SkyGrid");
     SetWindowMinSize(1050, 720);
@@ -1995,7 +2146,9 @@ void runApplication(ISimulation& simulation, unsigned seed, const OnlineMatchFac
                           + std::max(0, (GetMonitorHeight(monitor) - height) / 2 - 12));
     SetTargetFPS(60);
     loadFonts();
+    loadMapFont(maps);
 
+    std::unique_ptr<ISimulation> local;
     std::unique_ptr<IOnlineMatch> match;
     const auto closeRoom = [&] {
         match.reset();
@@ -2038,22 +2191,41 @@ void runApplication(ISimulation& simulation, unsigned seed, const OnlineMatchFac
                 updateMenu(menu, match.get());
                 BeginDrawing();
                 ClearBackground(Paper);
-                const auto action = drawMenu(menu, match.get(), matches != nullptr, width,
-                                             height);
+                const auto action = drawMenu(menu, maps, match.get(), matches != nullptr,
+                                             width, height);
                 EndDrawing();
                 switch (action) {
                 case MenuAction::Local:
-                    simulation.reset(seed);
-                    session.emplace(simulation, seed);
-                    view = ReadingView{};
-                    break;
                 case MenuAction::Host:
-                    if (!matches) break;
-                    menu = Menu{};
-                    menu.screen = MenuScreen::Host;
-                    match = matches->host(seed);
-                    SetWindowState(FLAG_WINDOW_ALWAYS_RUN);
+                    if (action == MenuAction::Host && !matches) break;
+                    menu.hosting = action == MenuAction::Host;
+                    menu.screen = MenuScreen::Maps;
+                    menu.mapPage = 0;
+                    menu.mapHover = {};
                     break;
+                case MenuAction::SelectMap: {
+                    const MapTerrain& terrain = maps[menu.mapIndex].blocked;
+                    if (menu.hosting) {
+                        menu.screen = MenuScreen::Host;
+                        menu.notice.clear();
+                        menu.addressIndex = 0;
+                        menu.copiedAt = -10.;
+                        match = matches->host(seed, terrain);
+                        SetWindowState(FLAG_WINDOW_ALWAYS_RUN);
+                    } else {
+                        auto simulation = createLocal(seed, terrain);
+                        if (local) {
+                            for (Team team : {Team::A, Team::B}) {
+                                const auto policy = local->selectedPolicy(team);
+                                if (!policy.empty()) simulation->selectPolicy(team, policy);
+                            }
+                        }
+                        local = std::move(simulation);
+                        session.emplace(*local, seed);
+                        view = ReadingView{};
+                    }
+                    break;
+                }
                 case MenuAction::OpenJoin:
                     if (!matches) break;
                     menu.screen = MenuScreen::Join;
@@ -2072,6 +2244,11 @@ void runApplication(ISimulation& simulation, unsigned seed, const OnlineMatchFac
                     break;
                 case MenuAction::Back: {
                     closeRoom();
+                    if (menu.screen == MenuScreen::Host) {
+                        menu.screen = MenuScreen::Maps;
+                        menu.mapHover = {};
+                        break;
+                    }
                     // Keep whatever was typed so re-entering the screen does
                     // not force the address to be typed again.
                     const std::string typed = menu.address;
@@ -2114,12 +2291,12 @@ void runApplication(ISimulation& simulation, unsigned seed, const OnlineMatchFac
         drawHeader(l, app, view.active);
         drawBoard(l, app, hoveredCell(l));
         Actions actions{false, false, false, app.speed};
-        bool back = matches && IsKeyPressed(KEY_M);
+        bool back = IsKeyPressed(KEY_M);
         if (app.online) back |= drawOnlineControls(l.controls, app);
         else actions = drawControls(l.controls, app);
         const int eventMode = drawEvents(l.events, app);
         drawInspector(l.unit, app);
-        drawFooter(app, width, height, matches != nullptr);
+        drawFooter(app, width, height);
         EndMode2D();
         EndDrawing();
 
@@ -2146,13 +2323,4 @@ void runApplication(ISimulation& simulation, unsigned seed, const OnlineMatchFac
     session.reset();
     closeRoom();
     CloseWindow();
-}
-}
-
-void sky::runGui(ISimulation& simulation, unsigned seed) {
-    runApplication(simulation, seed, nullptr);
-}
-
-void sky::runGui(ISimulation& simulation, unsigned seed, const OnlineMatchFactory& matches) {
-    runApplication(simulation, seed, &matches);
 }

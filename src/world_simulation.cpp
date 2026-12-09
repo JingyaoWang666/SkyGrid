@@ -6,11 +6,13 @@
 namespace sky {
 namespace {
 class WorldSimulation final : public ITeamSimulation {
+    MapTerrain terrain_;
     World world_;
     std::array<std::string, 2> selected_{{"rule", "rule"}};
 
 public:
-    explicit WorldSimulation(unsigned seed) : world_(seed) {}
+    WorldSimulation(unsigned seed, const MapTerrain& terrain)
+        : terrain_(terrain), world_(seed, terrain_) {}
 
     const Snapshot& snapshot() const override { return world_.snapshot(); }
     bool passable(Pos cell) const override { return world_.board().passable(cell); }
@@ -26,7 +28,7 @@ public:
     bool submitFor(Team team, Command command) override { return world_.submit(command, team); }
     void step() override { world_.step(); }
     void reset(unsigned seed) override {
-        world_ = World(seed);
+        world_ = World(seed, terrain_);
         const auto selected = selected_;
         selectPolicy(Team::A, selected[0]);
         selectPolicy(Team::B, selected[1]);
@@ -52,11 +54,11 @@ public:
 };
 }
 
-std::unique_ptr<ISimulation> makeWorldSimulation(unsigned seed) {
-    return makeTeamWorldSimulation(seed);
+std::unique_ptr<ISimulation> makeWorldSimulation(unsigned seed, const MapTerrain& terrain) {
+    return makeTeamWorldSimulation(seed, terrain);
 }
 
-std::unique_ptr<ITeamSimulation> makeTeamWorldSimulation(unsigned seed) {
-    return std::make_unique<WorldSimulation>(seed);
+std::unique_ptr<ITeamSimulation> makeTeamWorldSimulation(unsigned seed, const MapTerrain& terrain) {
+    return std::make_unique<WorldSimulation>(seed, terrain);
 }
 }

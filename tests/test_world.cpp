@@ -71,6 +71,33 @@ void testSimulationInterface() {
           "reset restores the initial event log");
 }
 
+void testRegisteredMaps() {
+    for (const auto& map : mapCatalog()) {
+        const Board board(map.blocked);
+        auto simulation = makeWorldSimulation(42, map.blocked);
+        simulation->step();
+        simulation->reset(71);
+        check(simulation->snapshot().tick == 0 && simulation->snapshot().units.size() == 6,
+              "restart on the selected map restores the starting units");
+        for (const auto& unit : simulation->snapshot().units)
+            check(simulation->passable(unit.pos), "units spawn on passable cells");
+        for (const auto& base : simulation->snapshot().bases)
+            check(board.passable(base.pos), "base cells are passable");
+
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                const Pos cell{x, y};
+                check(simulation->passable(cell) == !map.blocked[y * W + x],
+                      "simulation retains the selected terrain on reset");
+                if (!board.passable(cell)) continue;
+                for (Team team : {Team::A, Team::B})
+                    check(board.distanceToEnemyBase(cell, team) < W * H,
+                          "passable cells have paths to both bases");
+            }
+        }
+    }
+}
+
 void testControlAndCombat() {
     auto manual = scenario({
         DroneFactory::create(1, Team::A, Kind::Laser, {2,7}),
@@ -168,6 +195,7 @@ void testTwoPlayerControl() {
 
 int main(){
     testSimulationInterface();
+    testRegisteredMaps();
     testControlAndCombat();
     testTwoPlayerControl();
     auto baseShot = scenario({DroneFactory::create(1, Team::A, Kind::Laser, {W-4,H/2})});

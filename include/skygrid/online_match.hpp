@@ -1,4 +1,5 @@
 #pragma once
+#include "skygrid/map_catalog.hpp"
 #include "skygrid/simulation.hpp"
 #include <functional>
 #include <memory>
@@ -26,7 +27,7 @@ public:
 // The GUI receives these callbacks from the executable, so it can also use
 // a mock match or be built on its own without any socket dependencies.
 struct OnlineMatchFactory {
-    std::function<std::unique_ptr<IOnlineMatch>(unsigned)> host;
+    std::function<std::unique_ptr<IOnlineMatch>(unsigned, const MapTerrain&)> host;
     std::function<std::unique_ptr<IOnlineMatch>(const std::string&)> join;
 };
 

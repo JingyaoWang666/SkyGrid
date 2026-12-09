@@ -36,17 +36,7 @@ Stats stats(Kind kind) {
     throw std::invalid_argument("unknown unit kind");
 }
 
-Board::Board() {
-    for (int y = 3; y <= 5; ++y) {
-        for (int x = 9; x <= 10; ++x) {
-            blocked_[index({x,y})] = true;
-            blocked_[index({W-1-x,H-1-y})] = true;
-        }
-    }
-    for (int y : {0,3,4,5,8,9,10,13}) {
-        blocked_[index({11,y})] = blocked_[index({12,y})] = true;
-    }
-
+Board::Board(const MapTerrain& terrain) : blocked_(terrain) {
     for (Team team : {Team::A, Team::B}) {
         auto& distances = baseDistances_[teamIndex(team)];
         distances.fill(W * H);
@@ -126,8 +116,9 @@ Pos advance(const Drone& drone, const Board& board, const std::vector<Pos>& lega
 }
 }
 
-World::World(unsigned seed)
-    : policyRng_{{std::mt19937(seed ^ 0x9e3779b9u), std::mt19937(seed ^ 0x85ebca6bu)}},
+World::World(unsigned seed, const MapTerrain& terrain)
+    : board_(terrain),
+      policyRng_{{std::mt19937(seed ^ 0x9e3779b9u), std::mt19937(seed ^ 0x85ebca6bu)}},
       rng_(seed), controlRng_(seed ^ 0xc2b2ae35u) {
     setPolicy(Team::A, std::make_unique<RulePolicy>());
     setPolicy(Team::B, std::make_unique<RulePolicy>());

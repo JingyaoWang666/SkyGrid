@@ -1,4 +1,5 @@
 #pragma once
+#include "skygrid/map_catalog.hpp"
 #include "skygrid/policy.hpp"
 #include "skygrid/simulation.hpp"
 #include <memory>
@@ -14,10 +15,10 @@ struct Stats { int hp, vision, speed; };
 Stats stats(Kind kind);
 
 class Board {
-    std::array<bool, W * H> blocked_{};
+    MapTerrain blocked_;
     std::array<std::array<int, W * H>, 2> baseDistances_{};
 public:
-    Board();
+    explicit Board(const MapTerrain& terrain = defaultMap().blocked);
     bool inside(Pos p) const;
     bool passable(Pos p) const;
     int distanceToEnemyBase(Pos p, Team team) const;
@@ -79,7 +80,7 @@ class World {
     void resolveTick(const std::vector<PolicyOrder>& external, std::optional<Team> team);
 
 public:
-    explicit World(unsigned seed = 42);
+    explicit World(unsigned seed = 42, const MapTerrain& terrain = defaultMap().blocked);
     void setPolicy(Team team, std::unique_ptr<IPolicy> policy);
     // Opens one decision frame, including this Tick's arrivals. Repeated calls are harmless.
     void prepareTick();

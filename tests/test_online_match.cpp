@@ -38,7 +38,8 @@ int ramId(const Snapshot& state, Team team) {
 
 int main() {
     constexpr unsigned seed = 73;
-    auto host = hostMatch(makeTeamWorldSimulation(seed), seed);
+    const auto& map = mapCatalog().at(1);
+    auto host = hostMatch(makeTeamWorldSimulation(seed, map.blocked), seed);
     check(host->status().phase == MatchPhase::Waiting, "host opens a room");
     const auto& addresses = host->status().addresses;
     const auto loopback = std::find_if(addresses.begin(), addresses.end(), [](const std::string& address) {
@@ -51,9 +52,13 @@ int main() {
     }, "room handshake and first snapshot");
     check(guest->seed() == seed && guest->localTeam() == Team::B && host->localTeam() == Team::A,
           "room seed and player assignments");
-    check(!guest->passable({9, 3}) && guest->passable({11, 6}) &&
-          guest->maxUnitHp(Kind::Ram) == host->maxUnitHp(Kind::Ram) &&
-          !guest->latestEvents().empty() && !guest->eventHistory().empty(), "terrain and events arrive");
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x)
+            check(guest->passable({x, y}) == !map.blocked[y * W + x],
+                  "guest receives the host's selected terrain");
+    }
+    check(guest->maxUnitHp(Kind::Ram) == host->maxUnitHp(Kind::Ram) &&
+          !guest->latestEvents().empty() && !guest->eventHistory().empty(), "unit HP and events arrive");
 
     const int a = ramId(host->snapshot(), Team::A);
     const int b = ramId(guest->snapshot(), Team::B);
