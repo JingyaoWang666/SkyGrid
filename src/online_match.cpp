@@ -3,6 +3,7 @@
 #include "online_transport.hpp"
 #include <algorithm>
 #include <chrono>
+#include <deque>
 #include <utility>
 
 namespace sky {
@@ -11,7 +12,6 @@ using net::Fields;
 using Clock = std::chrono::steady_clock;
 using Time = Clock::time_point;
 using namespace std::chrono_literals;
-constexpr auto TickInterval = 220ms;
 constexpr auto HandshakeTimeout = 5s;
 constexpr auto HeartbeatInterval = 2s;
 constexpr auto PeerTimeout = 10s;
@@ -51,6 +51,17 @@ class HostMatch final : public OnlineMatch {
     unsigned seed_;
     net::Socket listener_;
     Time handshakeDeadline_{}, nextTick_{};
+    MatchSpeed speed_ = MatchSpeed::Normal;
+    std::vector<PolicyOption> policies_;
+    bool settingsChanged_ = false;
+
+    auto tickInterval() const { return TickIntervals[static_cast<size_t>(speed_)]; }
+    int guestPolicyIndex() const {
+        const auto selected = simulation_->selectedPolicy(Team::B);
+        const auto option = std::find_if(policies_.begin(), policies_.end(),
+            [&](const PolicyOption& policy) { return policy.id == selected; });
+        return option == policies_.end() ? -1 : static_cast<int>(option - policies_.begin());
+    }
 
     void dropPeer(const char* message) {
         if (playing()) {
@@ -60,7 +71,7 @@ class HostMatch final : public OnlineMatch {
             status_.message = "Waiting for a player to join.";
         }
     }
-    bool applyGuestInput(const std::string& message, bool& update) {
+    bool applyGuestInput(const std::string& message, bool& update, std::vector<bool>& directiveResults) {
         const char type = net::messageType(message);
         Fields in(message);
         if (type == 'P') return message == net::Ping;
@@ -83,6 +94,22 @@ class HostMatch final : public OnlineMatch {
                 update |= simulation_->submitFor(Team::B, command);
             return true;
         }
+        if (type == 'K') {
+            const int index = in.integer(0, static_cast<int>(policies_.size()) - 1);
+            if (!in.done()) return false;
+            const auto& id = policies_[index].id;
+            if (snapshot().outcome == Outcome::Running && simulation_->selectedPolicy(Team::B) != id)
+                update |= simulation_->selectPolicy(Team::B, id);
+            return true;
+        }
+        if (type == 'O') {
+            const auto directive = net::decodeDirective(in);
+            if (!directive) return false;
+            const bool accepted = simulation_->submitTeamDirective(Team::B, *directive);
+            directiveResults.push_back(accepted);
+            update |= accepted;
+            return true;
+        }
         return false;
     }
 
@@ -93,6 +120,7 @@ public:
             close("Could not create the game.");
             return;
         }
+        policies_ = simulation_->availablePolicies();
         unsigned port = DefaultMatchPort;
         listener_ = net::listen(port);
         if (!listener_) {
@@ -130,7 +158,9 @@ public:
             dropPeer("Opponent disconnected.");
             return;
         }
-        bool update = false;
+        bool update = settingsChanged_;
+        settingsChanged_ = false;
+        std::vector<bool> directiveResults;
         for (const auto& message : messages) {
             if (!playing()) {
                 if (message != net::Hello) {
@@ -140,10 +170,10 @@ public:
                 listener_.close();
                 status_.phase = MatchPhase::Playing;
                 status_.message.clear();
-                nextTick_ = now + TickInterval;
-                if (!send(net::encodeSetup(*simulation_, seed_))) return;
+                nextTick_ = now + tickInterval();
+                if (!send(net::encodeSetup(*simulation_, seed_, policies_))) return;
                 update = true;
-            } else if (!applyGuestInput(message, update)) {
+            } else if (!applyGuestInput(message, update, directiveResults)) {
                 close("Received an invalid game message.");
                 return;
             }
@@ -156,11 +186,13 @@ public:
         }
         if (now >= nextTick_ && snapshot().outcome == Outcome::Running) {
             simulation_->step();
-            nextTick_ += TickInterval;
-            if (nextTick_ <= now) nextTick_ = now + TickInterval;
+            nextTick_ += tickInterval();
+            if (nextTick_ <= now) nextTick_ = now + tickInterval();
             update = true;
         }
-        if (update && !send(net::encodeFrame(*simulation_, Team::B))) return;
+        if (update && !send(net::encodeFrame(*simulation_, Team::B, speed_, guestPolicyIndex()))) return;
+        for (bool accepted : directiveResults)
+            if (!send(accepted ? "D 1" : "D 0")) return;
         finishPoll();
     }
 
@@ -177,6 +209,29 @@ public:
     bool takeControl(int id) override { return playing() && simulation_->takeControl(id); }
     void releaseControl() override { if (playing()) simulation_->releaseControl(); }
     bool submit(Command command) override { return playing() && simulation_->submit(command); }
+    MatchSpeed speed() const override { return speed_; }
+    bool setSpeed(MatchSpeed speed) override {
+        if (!playing() || snapshot().outcome != Outcome::Running ||
+            static_cast<size_t>(speed) >= TickIntervals.size()) return false;
+        if (speed_ != speed) {
+            speed_ = speed;
+            nextTick_ = Clock::now() + tickInterval();
+            settingsChanged_ = true;
+        }
+        return true;
+    }
+    std::vector<PolicyOption> availablePolicies() const override { return policies_; }
+    std::string selectedPolicy() const override { return simulation_->selectedPolicy(Team::A); }
+    bool selectPolicy(const std::string& id) override {
+        return playing() && snapshot().outcome == Outcome::Running &&
+               simulation_->selectPolicy(Team::A, id);
+    }
+    std::optional<TeamCommandStatus> teamCommandStatus() const override {
+        return simulation_->teamCommandStatus(Team::A);
+    }
+    bool submitTeamDirective(const TeamDirective& directive) override {
+        return playing() && simulation_->submitTeamDirective(Team::A, directive);
+    }
 };
 
 class GuestMatch final : public OnlineMatch {
@@ -185,6 +240,7 @@ class GuestMatch final : public OnlineMatch {
     bool helloSent_ = false, hasSetup_ = false;
     net::BoardInfo board_;
     net::MatchFrame frame_;
+    std::deque<bool> directiveResults_;
     int requestedId_ = 0;
 
     const Drone* ownedUnit(int id) const {
@@ -202,11 +258,20 @@ class GuestMatch final : public OnlineMatch {
             return true;
         }
         if (playing() && message == net::Ping) return true;
+        if (playing() && type == 'D') {
+            Fields in(message);
+            const bool accepted = in.integer(0, 1) != 0;
+            if (!in.done()) return false;
+            directiveResults_.push_back(accepted);
+            return true;
+        }
         if (type != 'F') return false;
         net::MatchFrame next;
-        if (!net::decodeFrame(Fields(message), next) || next.state.tick < frame_.state.tick) return false;
+        if (!net::decodeFrame(Fields(message), next, static_cast<int>(board_.policies.size())) ||
+            next.state.tick < frame_.state.tick) return false;
         frame_ = std::move(next);
-        if (snapshot().outcome != Outcome::Running || !ownedUnit(requestedId_)) requestedId_ = 0;
+        if (snapshot().outcome != Outcome::Running || frame_.commandStatus || !ownedUnit(requestedId_))
+            requestedId_ = 0;
         status_.phase = MatchPhase::Playing;
         status_.message.clear();
         return true;
@@ -280,7 +345,8 @@ public:
     std::optional<Pos> ramTarget() const override { return frame_.control.ramTarget; }
 
     bool takeControl(int id) override {
-        if (!playing() || snapshot().outcome != Outcome::Running || !ownedUnit(id)) return false;
+        if (!playing() || snapshot().outcome != Outcome::Running || frame_.commandStatus || !ownedUnit(id))
+            return false;
         if (!send("T " + std::to_string(id))) return false;
         requestedId_ = id;
         return true;
@@ -306,6 +372,31 @@ public:
         }
         return send("C " + std::to_string(command.id) + " " + std::to_string(x) + " "
                     + std::to_string(y) + " " + std::to_string(static_cast<int>(command.action)));
+    }
+    MatchSpeed speed() const override { return frame_.speed; }
+    std::vector<PolicyOption> availablePolicies() const override { return board_.policies; }
+    std::string selectedPolicy() const override {
+        return frame_.policyIndex < 0 ? std::string{} : board_.policies[frame_.policyIndex].id;
+    }
+    bool selectPolicy(const std::string& id) override {
+        if (!playing() || snapshot().outcome != Outcome::Running) return false;
+        const auto& options = board_.policies;
+        const auto option = std::find_if(options.begin(), options.end(),
+            [&](const PolicyOption& policy) { return policy.id == id; });
+        return option != options.end() && send("K " + std::to_string(option - options.begin()));
+    }
+    std::optional<TeamCommandStatus> teamCommandStatus() const override { return frame_.commandStatus; }
+    bool submitTeamDirective(const TeamDirective& directive) override {
+        if (!playing() || snapshot().outcome != Outcome::Running || !frame_.commandStatus)
+            return false;
+        const auto message = net::encodeDirective(directive);
+        return !message.empty() && send(message);
+    }
+    std::optional<bool> takeDirectiveResult() override {
+        if (directiveResults_.empty()) return std::nullopt;
+        const bool accepted = directiveResults_.front();
+        directiveResults_.pop_front();
+        return accepted;
     }
 };
 }

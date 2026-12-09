@@ -22,6 +22,15 @@ public:
     virtual const MatchStatus& status() const = 0;
     virtual Team localTeam() const = 0;
     virtual unsigned seed() const = 0;
+    virtual MatchSpeed speed() const { return MatchSpeed::Normal; }
+    virtual bool setSpeed(MatchSpeed) { return false; }
+    virtual std::vector<PolicyOption> availablePolicies() const { return {}; }
+    virtual std::string selectedPolicy() const { return {}; }
+    virtual bool selectPolicy(const std::string&) { return false; }
+    virtual std::optional<TeamCommandStatus> teamCommandStatus() const { return std::nullopt; }
+    virtual bool submitTeamDirective(const TeamDirective&) { return false; }
+    // A remote directive is queued locally, then accepted or rejected by the host.
+    virtual std::optional<bool> takeDirectiveResult() { return std::nullopt; }
 };
 
 // The GUI receives these callbacks from the executable, so it can also use

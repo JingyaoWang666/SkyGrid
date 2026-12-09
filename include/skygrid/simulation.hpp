@@ -1,6 +1,8 @@
 #pragma once
 #include "skygrid/game_types.hpp"
+#include "skygrid/team_command.hpp"
 #include <array>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -9,6 +11,9 @@ namespace sky {
 constexpr int EventHistoryLimit = 512;
 
 struct PolicyOption { std::string id, label; };
+enum class MatchSpeed { Slow, Normal, Fast };
+inline constexpr std::array<std::chrono::milliseconds, 3> TickIntervals{
+    std::chrono::milliseconds{450}, std::chrono::milliseconds{220}, std::chrono::milliseconds{80}};
 enum class Outcome { Running, A, B, Draw };
 enum class EventType { Spotted, Spawned, Rammed, LaserFired, Exploded, Removed };
 
@@ -78,6 +83,8 @@ public:
     virtual std::vector<PolicyOption> availablePolicies() const { return {}; }
     virtual std::string selectedPolicy(Team) const { return {}; }
     virtual bool selectPolicy(Team, const std::string&) { return false; }
+    virtual std::optional<TeamCommandStatus> teamCommandStatus(Team) const { return std::nullopt; }
+    virtual bool submitTeamDirective(Team, const TeamDirective&) { return false; }
 };
 
 // The server chooses the team from the connection, independent of the command.

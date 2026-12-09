@@ -7,7 +7,7 @@
 #include <random>
 
 namespace sky {
-constexpr int MaxTicks = 1200, SpawnEvery = 12, TeamLimit = 16;
+constexpr int MaxTicks = 1200, SpawnEvery = 6, TeamLimit = 20;
 constexpr int LaserRange = 3;
 int distance(Pos a, Pos b);
 

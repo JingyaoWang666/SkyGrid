@@ -27,6 +27,7 @@ SkyGrid 是一个 C++17 课程项目：两个阵营各守一座基地，三种�
 - [界面预览](#界面预览)
 - [快速开始](#快速开始)
 - [操作说明](#操作说明)
+- [人机协同指挥](#人机协同指挥)
 - [游戏规则](#游戏规则)
 - [局域网双人对战](#局域网双人对战)
 - [无图形仿真与测试](#无图形仿真与测试)
@@ -41,7 +42,8 @@ SkyGrid 是一个 C++17 课程项目：两个阵营各守一座基地，三种�
 
 - **单一规则实现**：单机、联机和 RL 训练都调用同一个 `World::resolveTick`，不存在「训练环境和实机不一致」的问题。
 - **可接管，也可放手**：单击棋子即接管，方向键下指令；再次点击或按 Esc 交还 AI，AI 从下一 Tick 继续。
-- **策略可插拔**：`IPolicy` 是固定契约（观测 → 动作），内置 Rule 与 Random，模型适配器按同一接口注册即可接入。
+- **策略可插拔**：`IPolicy` 是固定契约（观测 → 动作），内置 Rule、Random 与 Collaborative，模型适配器按同一接口注册即可接入。
+- **队级协同指挥**：新增的 Collaborative 策略把「全面进攻 / 基地防守 / 蜂群进攻 / 区域集结 / 原地待命」五种队级指令收进同一个策略实例，GUI、测试和未来的语音入口都走 `submitTeamDirective` 这一个入口。
 - **内置局域网对战**：房主进程内开 TCP 服务端并推进仿真，加入方只发指令、收快照，无需独立服务器。
 - **无图形可运行**：`SKYGRID_GUI=OFF` 即可在没有显卡/窗口的环境里跑仿真、跑 CTest、跑 RL 采样。
 - **结果可复现**：相同种子 + 相同指令序列，在同一工具链下得到相同棋局。
@@ -140,7 +142,27 @@ cmake --build build-gui -j
 | `W` `A` `S` `D` / 拖动鼠标中键 | 阅读模式下平移画面 |
 | `M` | 返回启动菜单 |
 
-右侧面板可以单独切换 A、B 两方的自动策略（Rule / Random），切换在下一 Tick 生效，重开时保留所选策略。
+右侧面板可以单独切换 A、B 两方的自动策略（Rule / Random / Collaborative），切换在下一 Tick 生效，重开时保留所选策略。
+
+## 人机协同指挥
+
+把某一方的策略切到 **人机协同指挥**（策略 ID `collaborative`）后，该方进入队级指挥模式：单击棋子只查看状态、不再接管，棋盘下方会出现该方的指令面板，由同一个策略实例统一调度全队。另一方仍可独立使用 Rule、Random 或手动接管。
+
+| 指令 | 行为 | 需要补充的选择 |
+| --- | --- | --- |
+| **全面进攻** All-out | 完全复用 Rule 的逐棋子决策，效果与 Rule 相同 | 无 |
+| **基地防守** Defend | 按 BFS 距离把全队分配到己方基地旁最近的空格并驻守 | 无 |
+| **蜂群进攻** Swarm | 全队向首个框住的敌方棋子推进，松开时框内有敌方基地则优先攻打基地 | 拖框选择敌方棋子或基地 |
+| **区域集结** Rally | 全队进入指定矩形内的可通行格并停下 | 拖框选择区域 |
+| **原地待命** Hold | 不移动；激光棋子仍按 Rule 的两 Tick 节奏自动开火 | 无 |
+
+- 指令只决定移动目标；移动、冲撞、激光、投弹和胜负结算仍由 `World::resolveTick` 统一执行。协同模式下棋子不会主动投弹或追击（全面进攻会继承 Rule 的完整行为），激光按 Rule 节奏自动射击。
+- 蜂群进攻会持续追踪选中的棋子。棋子被击毁后，全队停下并等待重新框选。选中基地时，全队向基地推进，基地被摧毁后按现有规则结算对局。
+- 区域集结要求区域内的可通行格不少于己方棋子数，且每个己方棋子都能走到区域内，否则指令会被拒绝并在底部提示重选。
+- 等待框选时按 `Esc` 会取消选择并回到原地待命。切换策略、按 `R` 重开或按 `M` 返回菜单都会清空未完成的指令选择；重开保留「人机协同指挥」这一策略选择，但指令恢复为原地待命。
+- 联机时，双方各自在右侧选择己方策略。选中人机协同指挥后，棋盘下方显示己方指令面板。加入方发送指令，由房主校验、执行并同步结果。
+
+五种指令都封装在 `CollaborativePolicy` 里，沿用 `IPolicy` 契约。单机和联机的 `submitTeamDirective` 入口接收同一个 `TeamDirective`，包含 `TeamOrder`、`EnemySelection` 或 `CommandArea`。后续语音输入可以复用这组指令类型。
 
 ## 游戏规则
 
@@ -179,7 +201,7 @@ cmake --build build-gui -j
 1. 双方启动同一版本的游戏，连在同一个 Wi-Fi 或局域网。
 2. 房主选择 **Host match** 并点击地图卡片，再点 **Copy address** 把房间地址（形如 `192.168.1.20:47624`）发给对方。
 3. 加入方选择 **Join match**，地址框自动获得焦点：直接键入数字即可（输入法停在中文状态也能录入），也可按 `Ctrl+V` 或点 **Paste** 粘贴，按 `Enter` 或点 **Connect**。
-4. 连接成功后自动开局：房主控制 A 方，加入方控制 B 方，双方都可以接管己方棋子，也可以选中对手棋子查看状态。
+4. 连接成功后自动开局。房主控制 A 方，加入方控制 B 方。双方各自可在右侧循环选择 Rule、Random 或人机协同指挥。
 5. 对局中按 `M` 或点 **Back to menu** 返回；任一端退出，本局结束。
 
 补充说明：
@@ -189,7 +211,7 @@ cmake --build build-gui -j
 - 房主有多个网卡时，点 **Next address** 在候选 IPv4 地址之间切换，选当前 Wi-Fi 或有线网卡那条。
 - 想在本机验证：开两个游戏窗口，加入方填 `127.0.0.1:47624` 即可。
 - 跨网段联机要求加入方能直接访问房主的 IPv4 地址和端口；经过 NAT 的公网联机不在当前支持范围内。
-- 联机时钟由房主推进（每 220 ms 一个 Tick），加入方只发送指令并渲染收到的快照。
+- 房主可在右侧面板或用 `1` / `2` / `3` 设置速度。慢、正常和快分别为 450、220 和 80 ms/Tick，默认正常。加入方显示房主设置的速度。
 
 ## 无图形仿真与测试
 
@@ -216,8 +238,8 @@ ctest --test-dir build-cli -C Release --output-on-failure
 | 用例 | 覆盖内容 |
 | --- | --- |
 | `core_tests` | 边界与障碍、工厂初始化、消息总线隔离与过期、指令校验、双阵营同时操作、20 个随机种子的全局不变量、终局停止与可复现性 |
-| `network_tests` | TCP 回环：连接、握手、状态同步、远端指令、断线 |
-| `training_tests` | 决策帧稳定性、观测字段、动作掩码、奖励计算、终止与截断语义 |
+| `network_tests` | TCP 回环：连接、握手、状态同步、分队策略切换、速度同步、远端指令及确认、断线 |
+| `training_tests` | 决策帧稳定性、观测字段、动作掩码、奖励计算、终止与截断语义；协同策略的五种指令、目标失效重选、区域校验，以及全面进攻与 Rule 的逐 Tick 一致性 |
 
 加 `-DSKYGRID_NETWORK=OFF` 可只构建单机与核心测试。
 
@@ -265,6 +287,8 @@ SkyGrid_v1/
 │   ├── policy.hpp               # IPolicy 策略契约、观测与动作定义
 │   ├── policy_catalog.hpp       # 策略注册表
 │   ├── builtin_policies.hpp     # 内置 Rule / Random 策略
+│   ├── team_command.hpp         # 队级指令、指令状态与协同策略 ID
+│   ├── collaborative_policy.hpp # 人机协同策略
 │   ├── online_match.hpp         # IOnlineMatch、OnlineMatchFactory、默认端口
 │   ├── world.hpp                # World、Board、MessageBus、DroneFactory
 │   ├── world_simulation.hpp     # WorldSimulation 工厂
@@ -280,7 +304,7 @@ SkyGrid_v1/
 │   ├── online_protocol.*        # 消息编码与解码
 │   ├── online_transport.*       # 非阻塞 TCP 收发、本地地址枚举
 │   ├── cli.cpp                  # 无图形入口
-│   └── policies/                # 内置策略实现与注册
+│   └── policies/                # 内置策略实现与注册（Rule / Random / Collaborative）
 ├── training/                    # 无图形训练环境（C++ + Python）
 │   ├── environment.hpp/.cpp     # Environment、RewardConfig
 │   ├── main.cpp                 # 固定种子基线评估，输出 CSV
@@ -303,12 +327,14 @@ SkyGrid_v1/
 | 接口 | 文件 | 职责 |
 | --- | --- | --- |
 | `IPlayerSimulation` | `simulation.hpp` | 只读棋局视图 + 接管/释放/提交指令 |
-| `ISimulation` | `simulation.hpp` | 再加上单步推进、按种子重置、策略列表与切换 |
+| `ISimulation` | `simulation.hpp` | 再加上单步推进、按种子重置、策略列表与切换；队级指令的提交与状态查询（默认空实现） |
 | `ITeamSimulation` | `simulation.hpp` | 按阵营校验权限，供房主服务端使用 |
 | `IOnlineMatch` | `online_match.hpp` | 房间状态轮询、本地阵营、TCP 生命周期 |
-| `IPolicy` | `policy.hpp` | 观测 → 动作的固定策略契约（V1，不随实现改变） |
+| `IPolicy` | `policy.hpp` | 观测 → 动作的固定策略契约（V1，不随实现改变）；协同策略同样只实现 `decide()` |
 
-一次 Tick 的结算顺序固定为：Tick 自增并按周期补充棋子 → 收集双方动作（AI 决策或被接管的玩家指令）→ 第一步移动与冲撞 → 第二步移动与冲撞（仅 Ram）→ 投弹 → 激光 → 广播 → 判定胜负。GUI、CLI 和训练环境共用这一顺序。
+协同策略没有改变这条分层：`World` 仍只持有 `std::unique_ptr<IPolicy>`，在 `resolveTick` 中对每枚棋子调用一次 `decide()`；`CollaborativePolicy` 只是 `IPolicy` 的一个具体实现。`WorldSimulation` 额外保存一个指向该策略的非拥有指针（所有权仍在 `World`），把 `submitTeamDirective` / `teamCommandStatus` 转发给它的 `submit` / `status`，并在 `World::step()` 前用本 Tick 快照调用 `prepare()` 计算全队目标，在结算后调用 `refreshTarget()` 处理目标阵亡。切回 Rule / Random 时指针置空并恢复单击接管；切到协同策略时释放该方的手动控制，避免两个指令源同时操作同一批棋子。
+
+一次 Tick 的结算顺序固定为：Tick 自增并按周期补充棋子 →（协同策略用该快照计算全队目标）→ 收集双方动作（AI 决策或被接管的玩家指令）→ 第一步移动与冲撞 → 第二步移动与冲撞（仅 Ram）→ 投弹 → 激光 → 广播 → 判定胜负。GUI、CLI 和训练环境共用这一顺序。
 
 状态与事件都是「借用」的只读数据，必须在同一实例的下一次更新前读完；同一实例由调用方串行使用，不做内部加锁。
 

@@ -38,7 +38,23 @@ constexpr Color CyanDark{21,111,102,255};
 constexpr Color CoralDark{160,69,51,255};
 constexpr Color BrandGreen{38,88,76,255};
 
-constexpr std::array<float, 3> Intervals{.45f, .22f, .08f};
+float tickSeconds(int speed) {
+    return std::chrono::duration<float>(TickIntervals[speed]).count();
+}
+
+constexpr char CollaborativeLabel[] = u8"人机协同指挥";
+struct OrderButton {
+    TeamOrder order;
+    const char* label;
+    const char* fallback;
+};
+constexpr std::array<OrderButton, 5> OrderButtons{{
+    {TeamOrder::AllOutAttack, u8"全面进攻", "All-out"},
+    {TeamOrder::DefendBase, u8"基地防守", "Defend"},
+    {TeamOrder::SwarmAttack, u8"蜂群进攻", "Swarm"},
+    {TeamOrder::Rally, u8"区域集结", "Rally"},
+    {TeamOrder::Hold, u8"原地待命", "Hold"},
+}};
 
 // A single responsive type scale. Everything grows a little on larger windows,
 // but never shrinks below the 1440x900 baseline.
@@ -98,6 +114,9 @@ void loadFonts() {
 
 void loadMapFont(const std::vector<MapDefinition>& maps) {
     std::string titles = InDevelopment;
+    titles += " AB";
+    titles += CollaborativeLabel;
+    for (const auto& button : OrderButtons) titles += button.label;
     for (const auto& map : maps) titles += map.name;
     std::vector<int> glyphs;
     for (const char* next = titles.c_str(); *next;) {
@@ -144,7 +163,7 @@ void centerIn(Rectangle box, const std::string& text, float size, Color color,
           size, color, strong, track);
 }
 
-void centerMapName(Rectangle box, const char* name, const char* fallback, float size, Color color) {
+void centerCjkLabel(Rectangle box, const char* name, const char* fallback, float size, Color color) {
     if (!mapFace.texture.id) {
         centerIn(box, fallback, size, color, true);
         return;
@@ -254,15 +273,20 @@ void cornerTicks(Rectangle r, float len, float thick, Color color) {
     DrawLineEx({r.x + r.width, r.y + r.height}, {r.x + r.width, r.y + r.height - len}, thick, color);
 }
 
-bool button(Rectangle box, const std::string& text, bool primary = false, bool enabled = true) {
+bool buttonFrame(Rectangle box, bool primary, bool enabled) {
     const bool hover = enabled && over(box);
     const Color fill = !enabled ? Color{238,240,234,255}
                      : primary ? (hover ? Color{214,246,140,255} : Lime)
                      : (hover ? Color{255,255,251,255} : Surface);
     rounded(box, 9.f * ui, fill);
     outline(box, 9.f * ui, 1.f, primary ? Fade(Ink, .10f) : Border);
-    centerIn(box, text, 18.f * ui, enabled ? Ink : Fade(Secondary, .55f), true);
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+bool button(Rectangle box, const std::string& text, bool primary = false, bool enabled = true) {
+    const bool pressed = buttonFrame(box, primary, enabled);
+    centerIn(box, text, 18.f * ui, enabled ? Ink : Fade(Secondary, .55f), true);
+    return pressed;
 }
 
 void keyHint(const std::string& key, const std::string& text, float rightX, float y,
@@ -305,11 +329,12 @@ void glyph(Kind kind, Vector2 p, float r, Color color) {
 // Layout
 // ---------------------------------------------------------------------------
 struct Layout {
-    Rectangle a, b, status, board, field, controls, unit, events;
+    Rectangle a, b, status, board, field, controls, unit, events, teamCommands;
     float cell;
+    size_t ordersPerRow = 0, orderRows = 0;
 };
 
-Layout arrange(float width, float height, bool showPolicies) {
+Layout arrange(float width, float height, bool showPolicies, bool online, size_t commandTeams) {
     ui = std::clamp(height / 900.f, 1.f, 1.22f);
     const float s = ui;
     const float side = std::clamp(width * .315f, 368.f * s, 520.f * s);
@@ -319,15 +344,24 @@ Layout arrange(float width, float height, bool showPolicies) {
     const float cardY = 78.f * s;
     const float cardH = 78.f * s;
     const float boardY = cardY + cardH + 16.f * s;
-    const float boardH = std::max(420.f, height - boardY - 60.f * s);
-
     Layout l{};
+    float boardH = std::max(420.f, height - boardY - 60.f * s);
+    if (commandTeams != 0) {
+        l.ordersPerRow = std::min(OrderButtons.size(),
+            std::max(size_t{1}, static_cast<size_t>((boardW - 64.f * s) / (88.f * s))));
+        l.orderRows = (OrderButtons.size() + l.ordersPerRow - 1) / l.ordersPerRow;
+        const float commandHeight = (16.f + commandTeams * l.orderRows * 42.f) * s;
+        boardH -= commandHeight + 12.f * s;
+        l.teamCommands = {boardX, boardY + boardH + 12.f * s, boardW, commandHeight};
+    }
     l.a = {boardX, cardY, (boardW - 12.f * s) * .5f, cardH};
     l.b = {l.a.x + l.a.width + 12.f * s, cardY, l.a.width, cardH};
     l.status = {sidebarX, cardY, side, cardH};
     l.board = {boardX, boardY, boardW, boardH};
 
-    l.controls = {sidebarX, boardY, side, (showPolicies ? 184.f : 144.f) * s};
+    const float controlsHeight = online ? (showPolicies ? 190.f : 148.f)
+                                        : (showPolicies ? 184.f : 144.f);
+    l.controls = {sidebarX, boardY, side, controlsHeight * s};
     l.unit = {sidebarX, l.controls.y + l.controls.height + 12.f * s, side, 168.f * s};
     const float eventsY = l.unit.y + l.unit.height + 12.f * s;
     l.events = {sidebarX, eventsY, side,
@@ -366,6 +400,7 @@ struct BoxSelect {
     Vector2 current{};
     int locked = 0;   // First unit caught by the current box.
     int pressed = 0;  // Unit under the initial click.
+    bool command = false;
 };
 
 struct Session {
@@ -378,14 +413,68 @@ struct Session {
     float timer = 0, sinceTick = 1;
     std::vector<Drone> previous;
     std::string feedback;
+    std::optional<Team> commandTeam;
+    std::string commandFeedback;
+    std::optional<std::string> pendingDirectiveError;
     BoxSelect box;
 
     Session(ISimulation& simulation, unsigned seed)
         : simulation(simulation), local(&simulation), seed(seed) {}
     explicit Session(IOnlineMatch& match)
-        : simulation(match), online(&match), seed(match.seed()) {}
+        : simulation(match), online(&match), seed(match.seed()), speed(static_cast<int>(match.speed())) {}
 
     Team localTeam() const { return online ? online->localTeam() : Team::A; }
+
+    std::optional<TeamCommandStatus> commandStatus(Team team) const {
+        if (local) return local->teamCommandStatus(team);
+        return team == localTeam() ? online->teamCommandStatus() : std::nullopt;
+    }
+
+    std::vector<PolicyOption> policyOptions() const {
+        return local ? local->availablePolicies() : online->availablePolicies();
+    }
+
+    void changeSpeed(int next) {
+        if (next == speed) return;
+        if (local || online->setSpeed(static_cast<MatchSpeed>(next))) speed = next;
+    }
+
+    void forgetCommand(Team team) {
+        if (commandTeam != team) return;
+        commandTeam.reset();
+        commandFeedback.clear();
+        if (box.command) box = {};
+    }
+
+    OrderSelection awaitingSelection() const {
+        if (!commandTeam || !running() || pendingDirectiveError) return OrderSelection::None;
+        const auto status = commandStatus(*commandTeam);
+        return status ? status->awaiting : OrderSelection::None;
+    }
+
+    void focusPendingCommand() {
+        if (pendingDirectiveError || awaitingSelection() != OrderSelection::None) return;
+        for (Team team : {Team::A, Team::B}) {
+            const auto status = commandStatus(team);
+            if (status && status->awaiting != OrderSelection::None) {
+                commandTeam = team;
+                commandFeedback.clear();
+                return;
+            }
+        }
+    }
+
+    bool sendDirective(Team team, const TeamDirective& directive,
+                       const char* rejection = "Order unavailable. Try again.") {
+        if (pendingDirectiveError) return false;
+        const bool sent = local ? local->submitTeamDirective(team, directive)
+                                : team == localTeam() && online->submitTeamDirective(directive);
+        if (!sent) return false;
+        commandTeam = team;
+        commandFeedback.clear();
+        if (online && localTeam() == Team::B) pendingDirectiveError = rejection;
+        return true;
+    }
 
     void restart() {
         local->reset(++seed);
@@ -395,6 +484,8 @@ struct Session {
         sinceTick = 1;
         previous.clear();
         feedback.clear();
+        commandTeam.reset();
+        commandFeedback.clear();
         box = BoxSelect{};
     }
 
@@ -437,6 +528,12 @@ struct Session {
         const int before = simulation.snapshot().tick;
         auto units = simulation.snapshot().units;
         online->poll();
+        speed = static_cast<int>(online->speed());
+        if (const auto result = online->takeDirectiveResult()) {
+            if (!*result && pendingDirectiveError) commandFeedback = *pendingDirectiveError;
+            pendingDirectiveError.reset();
+        }
+        if (!online->teamCommandStatus()) forgetCommand(localTeam());
         if (simulation.snapshot().tick != before) {
             previous = std::move(units);
             tickArrived();
@@ -449,7 +546,7 @@ struct Session {
         const Vector2 end = center(l, unit.pos);
         if (found == previous.end()) return end;
         const Vector2 start = center(l, found->pos);
-        const float t = std::min(1.f, sinceTick / std::min(.15f, Intervals[speed]));
+        const float t = std::min(1.f, sinceTick / std::min(.15f, tickSeconds(speed)));
         const float eased = 1 - (1 - t) * (1 - t);
         return {start.x + (end.x - start.x) * eased, start.y + (end.y - start.y) * eased};
     }
@@ -479,8 +576,10 @@ int pickUnit(const Layout& l, const Session& app, Vector2 point, float radius) {
     return best;
 }
 
-int firstCaught(const Layout& l, const Session& app, Rectangle box) {
+int firstCaught(const Layout& l, const Session& app, Rectangle box,
+                std::optional<Team> excluded = std::nullopt) {
     for (const auto& unit : app.simulation.snapshot().units) {
+        if (excluded && unit.team == *excluded) continue;
         const Vector2 p = app.pieceCenter(l, unit);
         if (CheckCollisionPointRec(p, box)) return unit.id;
     }
@@ -773,7 +872,7 @@ void drawRadio(const Layout& l, const Session& app) {
     const auto& messages = app.simulation.latestEvents();
     const Drone* picked = app.inspected();
     const float s = ui;
-    const float life = std::max(.10f, Intervals[app.speed]);
+    const float life = std::max(.10f, tickSeconds(app.speed));
     const float progress = std::min(1.f, app.sinceTick / (life * .95f));
     const float fade = 1.f - progress;
 
@@ -812,6 +911,10 @@ void drawRamTarget(const Layout& l, const Session& app) {
     cornerTicks(inset(cell, 2.f), l.cell * .18f, 1.6f, Fade(color, .9f));
 }
 
+const Base& enemyBase(const Session& app, Team team) {
+    return app.simulation.snapshot().bases[team == Team::A ? 1 : 0];
+}
+
 void drawMarquee(const Layout& l, const Session& app) {
     if (!app.box.active || !app.box.moved) return;
     const float s = ui;
@@ -823,9 +926,13 @@ void drawMarquee(const Layout& l, const Session& app) {
     cornerTicks(r, std::min(10.f * s, std::min(r.width, r.height) * .28f),
                 2.2f * s, Lime);
 
-    const std::string tag = app.box.locked
-        ? "LOCK  #" + std::to_string(app.box.locked)
-        : "BOX SELECT";
+    const bool baseSelected = app.box.command && app.awaitingSelection() == OrderSelection::EnemyTarget &&
+        CheckCollisionPointRec(center(l, enemyBase(app, *app.commandTeam).pos), r);
+    const std::string tag = baseSelected ? "ENEMY BASE"
+        : app.box.locked ? "LOCK  #" + std::to_string(app.box.locked)
+        : app.box.command
+            ? (app.awaitingSelection() == OrderSelection::Area ? "RALLY AREA" : "SWARM TARGET")
+            : "BOX SELECT";
     const float tagSize = 12.5f * s;
     const float tagW = textWidth(tag, tagSize, true, .06f) + 18.f * s;
     const float tagH = 22.f * s;
@@ -836,6 +943,35 @@ void drawMarquee(const Layout& l, const Session& app) {
     const Rectangle tagBox{tx, ty, tagW, tagH};
     rounded(tagBox, 6.f * s, Fade(Ink, .9f));
     label(tag, tx + 9.f * s, ty + (tagH - tagSize) * .5f - s, tagSize, Lime, true, .06f);
+}
+
+void drawCommandMarkers(const Layout& l, const Session& app) {
+    for (Team team : {Team::A, Team::B}) {
+        const auto status = app.commandStatus(team);
+        if (!status) continue;
+        const Color color = teamColor(team);
+        if (status->area) {
+            const Rectangle first = cellBox(l, status->area->first);
+            const Rectangle last = cellBox(l, status->area->last);
+            const Rectangle region{first.x, first.y, last.x - first.x + l.cell,
+                                   last.y - first.y + l.cell};
+            DrawRectangleRec(region, Fade(color, .10f));
+            dashedRect(region, 7.f * ui, 5.f * ui, 1.5f * ui, color);
+        }
+        if (status->target) {
+            Vector2 p;
+            if (*status->target == EnemyBaseTargetId) {
+                p = center(l, enemyBase(app, team).pos);
+            } else {
+                const auto* target = findDrone(app, *status->target);
+                if (!target) continue;
+                p = app.pieceCenter(l, *target);
+            }
+            const Rectangle marker{p.x - l.cell * .45f, p.y - l.cell * .45f,
+                                   l.cell * .9f, l.cell * .9f};
+            cornerTicks(marker, l.cell * .22f, 2.f * ui, color);
+        }
+    }
 }
 
 void drawBoard(const Layout& l, const Session& app, Pos hovered) {
@@ -858,7 +994,11 @@ void drawBoard(const Layout& l, const Session& app, Pos hovered) {
 
     std::string info = "Drag to select  /  Click to inspect";
     Color infoColor = Fade(FieldText, .72f);
-    if (app.box.active && app.box.moved) {
+    if (app.awaitingSelection() != OrderSelection::None) {
+        info = app.awaitingSelection() == OrderSelection::Area
+            ? "Drag to mark a rally area" : "Drag around enemy units or base";
+        infoColor = Lime;
+    } else if (app.box.active && app.box.moved) {
         info = app.box.locked ? "First caught  #" + std::to_string(app.box.locked)
                               : "Box-select";
         infoColor = Lime;
@@ -879,6 +1019,7 @@ void drawBoard(const Layout& l, const Session& app, Pos hovered) {
     drawPieces(l, app, focusId);
     drawCombat(l, app);
     drawRamTarget(l, app);
+    drawCommandMarkers(l, app);
     drawMarquee(l, app);
 
     float x = l.board.x + 20.f * s;
@@ -953,8 +1094,9 @@ void drawInspector(Rectangle box, const Session& app) {
         second = app.online ? "Return to the menu to play again." : "Select another seed to play again.";
     } else if (!manual) {
         first = "Observed unit - viewing only.";
-        second = drone->team != app.localTeam()
-            ? (app.online ? "You control units on your team." : "Team B units cannot be commanded.")
+        second = app.commandStatus(drone->team) ? "Use the team commands below the arena."
+            : drone->team != app.localTeam()
+            ? (app.online ? "You control units on your team." : "No direct control for Team B.")
             : "This unit is not under your control.";
     } else if (drone->kind == Kind::Ram) {
         first = app.simulation.ramEngaged() ? "Pursuit locked. E cancels."
@@ -979,7 +1121,45 @@ struct Actions {
     std::array<std::string, 2> policyIds{};
 };
 
-Actions drawControls(Rectangle box, const Session& app) {
+int drawSpeedTrack(Rectangle track, int speed, bool enabled) {
+    const float s = ui;
+    rounded(track, 10.f * s, Color{235, 238, 231, 255});
+    const float segW = (track.width - 6.f * s) / 3.f;
+    constexpr const char* names[] = {"SLOW", "NORMAL", "FAST"};
+    int selected = speed;
+    for (int i = 0; i < 3; ++i) {
+        const Rectangle seg{track.x + 3.f * s + i * segW, track.y + 3.f * s,
+                            segW, track.height - 6.f * s};
+        const bool hover = enabled && over(seg);
+        if (speed == i) rounded(seg, 7.f * s, Ink);
+        else if (hover) rounded(seg, 7.f * s, Fade(Surface, .92f));
+        centerIn(seg, names[i], 15.f * s, speed == i ? Lime : Secondary, true, .08f);
+        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) selected = i;
+    }
+    return selected;
+}
+
+std::string drawPolicyPicker(Rectangle box, const std::vector<PolicyOption>& options,
+                             const std::string& selected, Team team, bool enabled) {
+    const auto entry = std::find_if(options.begin(), options.end(),
+        [&](const PolicyOption& option) { return option.id == selected; });
+    const size_t index = entry - options.begin();
+    const std::string prefix = team == Team::A ? "A  " : "B  ";
+    const std::string title = prefix + (entry == options.end() ? selected : entry->label);
+    enabled = enabled && options.size() > 1;
+    bool pressed;
+    if (selected == CollaborativePolicyId) {
+        pressed = buttonFrame(box, false, enabled);
+        const auto caption = prefix + CollaborativeLabel;
+        centerCjkLabel(box, caption.c_str(), title.c_str(), 17.f * ui, enabled ? Ink : Muted);
+    } else {
+        pressed = button(box, title, false, enabled);
+    }
+    if (!pressed) return {};
+    return options[index == options.size() ? 0 : (index + 1) % options.size()].id;
+}
+
+Actions drawControls(Rectangle box, const Session& app, const std::vector<PolicyOption>& options) {
     card(box);
     const float s = ui;
     const float x = box.x + 18.f * s;
@@ -1000,53 +1180,73 @@ Actions drawControls(Rectangle box, const Session& app) {
         app.speed
     };
 
-    const Rectangle track{x, by + 52.f * s, w, 38.f * s};
-    rounded(track, 10.f * s, Color{235, 238, 231, 255});
-    const float segW = (track.width - 6.f * s) / 3.f;
-    constexpr const char* speeds[] = {"SLOW", "NORMAL", "FAST"};
-    for (int i = 0; i < 3; ++i) {
-        const Rectangle seg{track.x + 3.f * s + i * segW, track.y + 3.f * s,
-                            segW, track.height - 6.f * s};
-        const bool on = app.speed == i;
-        if (on) {
-            rounded(seg, 7.f * s, Ink);
-        } else if (over(seg)) {
-            rounded(seg, 7.f * s, Fade(Surface, .92f));
-        }
-        centerIn(seg, speeds[i], 15.f * s, on ? Lime : Secondary, true, .08f);
-        if (over(seg) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) actions.speed = i;
-    }
-    const auto options = app.local->availablePolicies();
+    actions.speed = drawSpeedTrack({x, by + 52.f * s, w, 38.f * s}, app.speed, true);
     if (!options.empty()) {
         const float policyWidth = (w - gap) * .5f;
         for (size_t side = 0; side < 2; ++side) {
             const Team team = side == 0 ? Team::A : Team::B;
-            const auto selected = app.local->selectedPolicy(team);
-            const auto entry = std::find_if(options.begin(), options.end(),
-                [&](const PolicyOption& option) { return option.id == selected; });
-            const auto index = static_cast<size_t>(entry - options.begin());
-            const std::string title = (team == Team::A ? "A  " : "B  ") +
-                                      (entry == options.end() ? selected : entry->label);
-            if (button({x + side * (policyWidth + gap), by + 98.f * s, policyWidth, 38.f * s},
-                       title, false, options.size() > 1))
-                actions.policyIds[side] = options[index == options.size() ? 0 : (index + 1) % options.size()].id;
+            const Rectangle pick{x + side * (policyWidth + gap), by + 98.f * s, policyWidth, 38.f * s};
+            actions.policyIds[side] = drawPolicyPicker(pick, options, app.local->selectedPolicy(team),
+                                                       team, true);
         }
     }
     return actions;
 }
 
-bool drawOnlineControls(Rectangle box, const Session& app) {
+struct CommandClick { Team team; TeamOrder order; };
+
+std::optional<CommandClick> drawTeamCommands(const Layout& l, const Session& app) {
+    if (l.ordersPerRow == 0) return std::nullopt;
+    card(l.teamCommands);
+    const float s = ui;
+    const float gap = 6.f * s;
+    const float width = (l.teamCommands.width - 64.f * s - (l.ordersPerRow - 1) * gap)
+                        / l.ordersPerRow;
+    float y = l.teamCommands.y + 12.f * s;
+    std::optional<CommandClick> pressed;
+    for (Team team : {Team::A, Team::B}) {
+        const auto status = app.commandStatus(team);
+        if (!status) continue;
+        const float x = l.teamCommands.x + 12.f * s;
+        centerIn({x, y, 28.f * s, 34.f * s}, team == Team::A ? "A" : "B",
+                 18.f * s, teamText(team), true);
+        for (size_t i = 0; i < OrderButtons.size(); ++i) {
+            const auto& option = OrderButtons[i];
+            const Rectangle box{x + 40.f * s + (i % l.ordersPerRow) * (width + gap),
+                                y + (i / l.ordersPerRow) * 42.f * s, width, 34.f * s};
+            if (buttonFrame(box, option.order == status->order, app.running() && !app.pendingDirectiveError))
+                pressed = CommandClick{team, option.order};
+            centerCjkLabel(box, option.label, option.fallback, 17.f * s,
+                           app.running() ? Ink : Muted);
+        }
+        y += l.orderRows * 42.f * s;
+    }
+    return pressed;
+}
+
+bool drawOnlineControls(Rectangle box, const Session& app, const std::vector<PolicyOption>& options,
+                        Actions& actions) {
     card(box);
     const float s = ui;
     const float x = box.x + 18.f * s;
+    const float w = box.width - 36.f * s;
     const auto team = app.localTeam();
     const bool host = team == Team::A;
+    const bool playing = app.online->status().phase == MatchPhase::Playing && app.running();
     label(host ? "You are Team A" : "You are Team B",
-          x, box.y + 17.f * s, 24.f * s, teamText(team), true);
+          x, box.y + 12.f * s, 22.f * s, teamText(team), true);
+    const Rectangle back{x + w - 138.f * s, box.y + 10.f * s, 138.f * s, 34.f * s};
+    const bool leave = button(back, "Back to menu");
     label(app.online->status().phase == MatchPhase::Closed ? app.online->status().message
-              : host ? "Hosting a network match" : "Connected to the host",
-          x, box.y + 52.f * s, SmallSize * s, Secondary);
-    return button({x, box.y + 85.f * s, box.width - 36.f * s, 42.f * s}, "Back to menu");
+              : host ? "Match speed" : "Match speed set by the host",
+          x, box.y + 54.f * s, 15.f * s, Secondary);
+    actions.speed = drawSpeedTrack({x, box.y + 78.f * s, w, 38.f * s}, app.speed, host && playing);
+    if (!options.empty()) {
+        const size_t side = team == Team::A ? 0 : 1;
+        actions.policyIds[side] = drawPolicyPicker({x, box.y + 130.f * s, w, 38.f * s},
+            options, app.online->selectedPolicy(), team, playing);
+    }
+    return leave;
 }
 
 std::string eventDetail(const Event& event) {
@@ -1124,7 +1324,18 @@ void drawFooter(const Session& app, float width, float height) {
     const float y = height - 32.f * s;
     std::string hint = "Click a unit  /  Drag to box-select  /  Esc releases";
     Color hintColor = Secondary;
-    if (app.box.active && app.box.moved) {
+    const auto awaiting = app.awaitingSelection();
+    if (app.pendingDirectiveError) {
+        hint = "Waiting for host confirmation";
+    } else if (awaiting != OrderSelection::None ||
+               (app.commandTeam && !app.commandFeedback.empty())) {
+        hint = *app.commandTeam == Team::A ? "A  /  " : "B  /  ";
+        if (!app.commandFeedback.empty()) hint += app.commandFeedback;
+        else hint += awaiting == OrderSelection::Area
+            ? "Drag to select a rally area  /  Esc cancels"
+            : "Drag around enemies  /  Base takes priority  /  Esc cancels";
+        hintColor = LimeDeep;
+    } else if (app.box.active && app.box.moved) {
         hint = app.box.locked
             ? "Release to keep unit #" + std::to_string(app.box.locked)
             : "Drag over a unit to catch it";
@@ -1146,7 +1357,68 @@ Pos hoveredCell(const Layout& l) {
             static_cast<int>((mouse.y - l.field.y) / l.cell)};
 }
 
+void commandBoxInput(const Layout& l, Session& app, OrderSelection awaiting, float viewScale) {
+    if (!app.box.command) app.box = {};
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && over(l.field)) {
+        app.box.active = true;
+        app.box.command = true;
+        app.box.start = mouse;
+        app.box.current = mouse;
+        app.commandFeedback.clear();
+    }
+    if (!app.box.active) return;
+    app.box.current = mouse;
+    const auto bounds = between(app.box.start, mouse);
+    app.box.moved |= std::hypot(bounds.width, bounds.height) >= 8.f / viewScale;
+    const Team team = *app.commandTeam;
+    const auto box = clampTo(bounds, l.field);
+    if (app.box.moved && awaiting == OrderSelection::EnemyTarget) {
+        if (app.box.locked && !findDrone(app, app.box.locked)) app.box.locked = 0;
+        if (!app.box.locked) app.box.locked = firstCaught(l, app, box, team);
+    }
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) return;
+    const bool dragged = app.box.moved;
+    const int locked = app.box.locked;
+    app.box = {};
+    if (!IsMouseButtonReleased(MOUSE_BUTTON_LEFT) || !dragged) return;
+
+    if (awaiting == OrderSelection::EnemyTarget) {
+        constexpr char rejection[] = "No available enemy target. Drag again.";
+        const bool baseSelected = CheckCollisionPointRec(center(l, enemyBase(app, team).pos), box);
+        if ((baseSelected || locked) &&
+            app.sendDirective(team, EnemySelection{baseSelected ? EnemyBaseTargetId : locked}, rejection))
+            return;
+        app.commandFeedback = rejection;
+        return;
+    }
+
+    const auto cell = [&](float x, float y) -> Pos {
+        return {std::clamp(static_cast<int>((x - l.field.x) / l.cell), 0, W - 1),
+                std::clamp(static_cast<int>((y - l.field.y) / l.cell), 0, H - 1)};
+    };
+    if (box.width == 0.f || box.height == 0.f) {
+        app.commandFeedback = "Drag a rectangle to select a rally area.";
+        return;
+    }
+    const CommandArea area{cell(box.x, box.y),
+                           cell(std::nextafter(box.x + box.width, box.x),
+                                std::nextafter(box.y + box.height, box.y))};
+    constexpr char rejection[] = "Choose a reachable area with room for the team.";
+    if (!app.sendDirective(team, area, rejection)) app.commandFeedback = rejection;
+}
+
 void boardInput(const Layout& l, Session& app, float viewScale) {
+    const auto awaiting = app.awaitingSelection();
+    if (awaiting != OrderSelection::None) {
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            app.sendDirective(*app.commandTeam, TeamOrder::Hold);
+            app.box = {};
+        } else {
+            commandBoxInput(l, app, awaiting, viewScale);
+        }
+        return;
+    }
+    if (app.box.command) app.box = {};
     if (IsKeyPressed(KEY_ESCAPE)) {
         app.box = BoxSelect{};
         app.select(0);
@@ -1829,7 +2101,7 @@ void drawMapCard(Rectangle box, const MapDefinition& map, bool hover) {
     const float cell = box.width * .84f / W;
     drawMapPreview({box.x + box.width * .08f, box.y + box.height * .12f,
                     cell * W, cell * H}, map.blocked);
-    centerMapName({box.x, box.y + box.height * .65f, box.width, box.height * .16f},
+    centerCjkLabel({box.x, box.y + box.height * .65f, box.width, box.height * .16f},
                   map.name, map.englishName, std::min(28.f * s, box.height * .16f), Ink);
     const auto blocked = std::count(map.blocked.begin(), map.blocked.end(), true);
     centerIn({box.x, box.y + box.height * .81f, box.width, box.height * .13f},
@@ -1883,7 +2155,7 @@ MenuAction drawMapDialog(Menu& menu, const std::vector<MapDefinition>& maps,
         if (index == maps.size()) {
             rounded(box, 14.f * s, PaperDeep);
             dashedRect(inset(box, 12.f * s), 6.f * s, 5.f * s, 1.f, Border);
-            centerMapName(box, InDevelopment, "In development...", 21.f * s, Secondary);
+            centerCjkLabel(box, InDevelopment, "In development...", 21.f * s, Secondary);
             continue;
         }
 
@@ -2264,22 +2536,28 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         }
         Session& app = *session;
         view.update(width, height);
-        const Layout l = arrange(width, height, app.local && !app.local->availablePolicies().empty());
+        const size_t commandTeams = app.commandStatus(Team::A).has_value()
+                                  + app.commandStatus(Team::B).has_value();
+        const auto options = app.policyOptions();
+        const Layout l = arrange(width, height, !options.empty(), app.online != nullptr, commandTeams);
         const float dt = std::min(GetFrameTime(), .25f);
         if (!app.paused || app.sinceTick < .15f) app.sinceTick += dt;
         if (app.local) {
             if (IsKeyPressed(KEY_R)) app.restart();
             if (IsKeyPressed(KEY_SPACE) && app.running()) app.paused = !app.paused;
-            if (IsKeyPressed(KEY_ONE)) app.speed = 0;
-            if (IsKeyPressed(KEY_TWO)) app.speed = 1;
-            if (IsKeyPressed(KEY_THREE)) app.speed = 2;
         }
+        if (app.local || app.localTeam() == Team::A) {
+            if (IsKeyPressed(KEY_ONE)) app.changeSpeed(0);
+            if (IsKeyPressed(KEY_TWO)) app.changeSpeed(1);
+            if (IsKeyPressed(KEY_THREE)) app.changeSpeed(2);
+        }
+        if (app.running()) app.focusPendingCommand();
         boardInput(l, app, view.active ? ReadingView::Zoom : 1.f);
         if (app.local && app.paused && IsKeyPressed(KEY_N)) app.step();
         if (app.local && !app.paused && app.running()) {
             app.timer += dt;
-            while (app.timer >= Intervals[app.speed] && app.running()) {
-                app.timer -= Intervals[app.speed];
+            while (app.timer >= tickSeconds(app.speed) && app.running()) {
+                app.timer -= tickSeconds(app.speed);
                 app.step();
             }
         }
@@ -2292,8 +2570,9 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         drawBoard(l, app, hoveredCell(l));
         Actions actions{false, false, false, app.speed};
         bool back = IsKeyPressed(KEY_M);
-        if (app.online) back |= drawOnlineControls(l.controls, app);
-        else actions = drawControls(l.controls, app);
+        if (app.online) back |= drawOnlineControls(l.controls, app, options, actions);
+        else actions = drawControls(l.controls, app, options);
+        const auto command = drawTeamCommands(l, app);
         const int eventMode = drawEvents(l.events, app);
         drawInspector(l.unit, app);
         drawFooter(app, width, height);
@@ -2308,14 +2587,18 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         }
         if (actions.restart) app.restart();
         if (actions.toggle) app.paused = !app.paused;
-        if (app.local) {
-            for (size_t side = 0; side < actions.policyIds.size(); ++side)
-                if (!actions.policyIds[side].empty())
-                    app.local->selectPolicy(side == 0 ? Team::A : Team::B, actions.policyIds[side]);
+        for (size_t side = 0; side < actions.policyIds.size(); ++side) {
+            const auto& id = actions.policyIds[side];
+            if (id.empty()) continue;
+            const Team team = side == 0 ? Team::A : Team::B;
+            const bool selected = app.local ? app.local->selectPolicy(team, id)
+                                            : team == app.localTeam() && app.online->selectPolicy(id);
+            if (selected) app.forgetCommand(team);
         }
+        if (command && app.sendDirective(command->team, command->order)) app.box = {};
         if (actions.step) app.step();
         if (eventMode >= 0) app.radioOnly = eventMode == 0;
-        app.speed = actions.speed;
+        app.changeSpeed(actions.speed);
     }
 
     for (Font& font : ownedFonts) UnloadFont(font);

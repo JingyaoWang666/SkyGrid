@@ -100,8 +100,13 @@ PolicyAction RulePolicy::decide(const PolicyObservation& o, std::mt19937& rng) c
         const int second = bestMove(o.secondMoveMask[first], action.moveTarget, distances, rng);
         if (second) action.secondMoveTarget = action.moveTarget + MoveOffsets[second];
     }
-    if (laser && o.tick % RuleLaserPeriod == 0) action.attack = aim(o, action.moveTarget);
+    action.attack = laserAttackAt(o, action.moveTarget);
     return action;
+}
+
+AttackIntent RulePolicy::laserAttackAt(const PolicyObservation& o, Pos pos) {
+    return o.self.kind == Kind::Laser && o.tick % RuleLaserPeriod == 0
+        ? aim(o, pos) : AttackIntent::None;
 }
 
 PolicyAction RandomPolicy::decide(const PolicyObservation& o, std::mt19937& rng) const {

@@ -1,2 +1,2 @@
-add_library(skygrid_policies builtin_policies.cpp policy_catalog.cpp)
+add_library(skygrid_policies builtin_policies.cpp collaborative_policy.cpp policy_catalog.cpp)
 target_link_libraries(skygrid_policies PUBLIC skygrid_simulation_api)

@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace sky::net {
-inline constexpr char Hello[] = "H 1"; // Protocol version.
+inline constexpr char Hello[] = "H 2"; // Protocol version.
 inline constexpr char Ping[] = "P";
 
 char messageType(std::string_view message);
@@ -14,6 +14,7 @@ char messageType(std::string_view message);
 class Fields {
     std::string_view remaining_;
     bool valid_ = true;
+    std::string_view next();
 public:
     // The caller has already checked the type and its separator.
     explicit Fields(std::string_view message) {
@@ -23,16 +24,11 @@ public:
     template<class T>
     T number(T min, T max) {
         T value{};
-        if (!valid_ || remaining_.empty()) {
-            valid_ = false;
-            return value;
-        }
-        const auto token = remaining_.substr(0, remaining_.find(' '));
+        const auto token = next();
+        if (token.empty()) return value;
         const auto end = token.data() + token.size();
         const auto parsed = std::from_chars(token.data(), end, value);
         valid_ = parsed.ec == std::errc{} && parsed.ptr == end && value >= min && value <= max;
-        remaining_ = token.size() == remaining_.size()
-            ? std::string_view{} : remaining_.substr(token.size() + 1);
         return valid_ ? value : T{};
     }
 
@@ -40,6 +36,7 @@ public:
         return number(min, max);
     }
     Pos cell() { return {integer(0, W - 1), integer(0, H - 1)}; }
+    std::string text();
     bool done() const { return valid_ && remaining_.empty(); }
 };
 
@@ -47,16 +44,23 @@ struct BoardInfo {
     unsigned seed = 0;
     std::array<bool, W * H> terrain{};
     std::array<int, 3> maxHp{1, 1, 1};
+    std::vector<PolicyOption> policies;
 };
 
 struct MatchFrame {
     Snapshot state{};
     PlayerControl control;
     std::vector<Event> latest, history;
+    MatchSpeed speed = MatchSpeed::Normal;
+    int policyIndex = -1;
+    std::optional<TeamCommandStatus> commandStatus;
 };
 
-std::string encodeSetup(const IPlayerSimulation& simulation, unsigned seed);
+std::string encodeSetup(const IPlayerSimulation& simulation, unsigned seed,
+                        const std::vector<PolicyOption>& policies);
 bool decodeSetup(Fields fields, BoardInfo& board);
-std::string encodeFrame(const ITeamSimulation& simulation, Team team);
-bool decodeFrame(Fields fields, MatchFrame& frame);
+std::string encodeFrame(const ITeamSimulation& simulation, Team team, MatchSpeed speed, int policyIndex);
+bool decodeFrame(Fields fields, MatchFrame& frame, int policyCount);
+std::string encodeDirective(const TeamDirective& directive);
+std::optional<TeamDirective> decodeDirective(Fields fields);
 }

@@ -59,6 +59,19 @@ int main() {
     }
     check(guest->maxUnitHp(Kind::Ram) == host->maxUnitHp(Kind::Ram) &&
           !guest->latestEvents().empty() && !guest->eventHistory().empty(), "unit HP and events arrive");
+    const auto hostPolicies = host->availablePolicies();
+    const auto guestPolicies = guest->availablePolicies();
+    check(hostPolicies.size() == 3 && guestPolicies.size() == hostPolicies.size() &&
+          std::equal(hostPolicies.begin(), hostPolicies.end(), guestPolicies.begin(),
+              [](const PolicyOption& first, const PolicyOption& second) {
+                  return first.id == second.id && first.label == second.label;
+              }), "guest receives the host policy catalog");
+    check(host->selectedPolicy() == "rule" && guest->selectedPolicy() == "rule" &&
+          !guest->selectPolicy("missing"), "both sides default to Rule");
+    for (const auto speed : {MatchSpeed::Slow, MatchSpeed::Fast, MatchSpeed::Normal}) {
+        check(!guest->setSpeed(speed) && host->setSpeed(speed), "only host can change speed");
+        waitFor(*host, *guest, [&] { return guest->speed() == speed; }, "guest sees match speed");
+    }
 
     const int a = ramId(host->snapshot(), Team::A);
     const int b = ramId(guest->snapshot(), Team::B);
@@ -73,6 +86,51 @@ int main() {
     waitFor(*host, *guest, [&] {
         return guest->controlledId() == 0 && guest->snapshot().tick > tick;
     }, "guest release and subsequent host tick reach the guest");
+
+    check(host->selectPolicy("random") && guest->selectPolicy(CollaborativePolicyId),
+          "players choose their own policy");
+    waitFor(*host, *guest, [&] {
+        return guest->selectedPolicy() == CollaborativePolicyId && guest->teamCommandStatus();
+    }, "guest sees its collaborative policy from the host");
+    check(host->selectedPolicy() == "random" && !host->teamCommandStatus(),
+          "guest policy change leaves host policy alone");
+    check(guest->submitTeamDirective(TeamOrder::SwarmAttack), "guest sends a swarm order");
+    const auto waitForDirective = [&](bool expected) {
+        std::optional<bool> result;
+        waitFor(*host, *guest, [&] {
+            result = guest->takeDirectiveResult();
+            return result.has_value();
+        }, "host acknowledges the guest directive");
+        check(*result == expected, "directive acknowledgment reports acceptance");
+    };
+    waitForDirective(true);
+    check(guest->teamCommandStatus()->awaiting == OrderSelection::EnemyTarget,
+          "guest sees the host waiting for a target");
+    check(guest->submitTeamDirective(EnemySelection{EnemyBaseTargetId}), "guest selects the enemy base");
+    waitForDirective(true);
+    check(guest->teamCommandStatus()->target == EnemyBaseTargetId &&
+          guest->teamCommandStatus()->awaiting == OrderSelection::None,
+          "base target and selection state are synchronized");
+    check(guest->submitTeamDirective(EnemySelection{b}), "guest queues a selection for validation");
+    waitForDirective(false);
+    check(guest->teamCommandStatus()->target == EnemyBaseTargetId,
+          "rejected selection preserves the previous target");
+    check(guest->submitTeamDirective(TeamOrder::Rally), "guest sends a rally order");
+    waitForDirective(true);
+    check(!guest->submitTeamDirective(CommandArea{{-1,0},{W-1,H-1}}),
+          "guest keeps coordinates outside the wire bounds local");
+    const CommandArea area{{0,0},{W-1,H-1}};
+    check(guest->submitTeamDirective(area), "guest sends a rally rectangle");
+    waitForDirective(true);
+    const auto rally = guest->teamCommandStatus();
+    check(rally && rally->area && rally->area->first == area.first && rally->area->last == area.last,
+          "guest sees the accepted rally rectangle");
+    check(host->selectPolicy(CollaborativePolicyId) && host->controlledId() == 0 &&
+          host->submitTeamDirective(TeamOrder::DefendBase), "host commands its own side");
+    check(guest->selectPolicy("random"), "guest switches out of collaborative policy");
+    waitFor(*host, *guest, [&] { return guest->selectedPolicy() == "random" && !guest->teamCommandStatus(); },
+            "guest leaves collaborative policy");
+    check(host->teamCommandStatus()->order == TeamOrder::DefendBase, "host order remains active");
 
     host.reset();
     const auto deadline = std::chrono::steady_clock::now() + 5s;
