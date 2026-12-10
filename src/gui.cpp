@@ -3,6 +3,7 @@
 #include "skygrid/simulation.hpp"
 #include "map_font_data.hpp"
 #include "raylib.h"
+#include "sound_effects.hpp"
 #include "voice_commands.hpp"
 #include <algorithm>
 #include <array>
@@ -195,6 +196,13 @@ void monoRight(const std::string& text, float x, float y, float size, Color colo
 // ---------------------------------------------------------------------------
 Vector2 mouse{};
 bool over(Rectangle b) { return CheckCollisionPointRec(mouse, b); }
+bool leftClickAvailable = false, selectionClicked = false;
+
+bool selectionPressed(bool hovered) {
+    if (!hovered || !leftClickAvailable) return false;
+    selectionClicked = true;
+    return true;
+}
 
 Rectangle inset(Rectangle b, float n) { return {b.x + n, b.y + n, b.width - 2 * n, b.height - 2 * n}; }
 
@@ -269,13 +277,42 @@ bool buttonFrame(Rectangle box, bool primary, bool enabled) {
                      : (hover ? Color{255,255,251,255} : Surface);
     rounded(box, 9.f * ui, fill);
     outline(box, 9.f * ui, 1.f, primary ? Fade(Ink, .10f) : Border);
-    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    return selectionPressed(hover);
 }
 
 bool button(Rectangle box, const std::string& text, bool primary = false, bool enabled = true) {
     const bool pressed = buttonFrame(box, primary, enabled);
     centerIn(box, text, 18.f * ui, enabled ? Ink : Fade(Secondary, .55f), true);
     return pressed;
+}
+
+void drawSoundToggle(Rectangle box, float s, bool hovered, const SoundEffects& sound) {
+    rounded(box, 9.f * s, hovered && sound.available() ? RAYWHITE : Surface);
+    outline(box, 9.f * s, 1.f, Border);
+    const float x = box.x + box.width * .5f;
+    const float y = box.y + box.height * .5f;
+    const bool silent = sound.muted() || !sound.available();
+    const Color color = silent ? Muted : Ink;
+    DrawRectangleRec({x - 10.f * s, y - 4.f * s, 5.f * s, 8.f * s}, color);
+    const Vector2 a{x - 5.f * s, y - 4.f * s}, b{x - 5.f * s, y + 4.f * s};
+    const Vector2 c{x + 1.f * s, y + 8.f * s}, d{x + 1.f * s, y - 8.f * s};
+    DrawTriangle(a, b, c, color);
+    DrawTriangle(a, c, d, color);
+    if (silent) {
+        DrawLineEx({x + 5.f * s, y - 3.f * s}, {x + 11.f * s, y + 3.f * s}, 1.6f * s, color);
+        DrawLineEx({x + 11.f * s, y - 3.f * s}, {x + 5.f * s, y + 3.f * s}, 1.6f * s, color);
+    } else {
+        DrawRing({x + s, y}, 4.f * s, 5.5f * s, -55.f, 55.f, 12, color);
+        DrawRing({x + s, y}, 8.f * s, 9.5f * s, -55.f, 55.f, 12, color);
+    }
+    if (hovered) {
+        const char* tip = !sound.available() ? "Audio unavailable" : sound.muted() ? "Unmute" : "Mute";
+        const float size = 15.f * s;
+        const float w = textWidth(tip, size, true) + 16.f * s;
+        const Rectangle tooltip{box.x + box.width - w, box.y + box.height + 4.f * s, w, 25.f * s};
+        rounded(tooltip, 6.f * s, Ink);
+        centerIn(tooltip, tip, size, Mist, true);
+    }
 }
 
 void keyHint(const std::string& key, const std::string& text, float rightX, float y,
@@ -674,7 +711,7 @@ void drawHeader(const Layout& l, const Session& app, bool zoom) {
     const float skyW = textWidth("Sky", titleSize, true, .005f);
     label("Grid", 22.f + skyW, 6.f * s, titleSize, BrandGreen, true, .005f);
     keyHint("F", zoom ? "Exit reading mode  /  WASD pans" : "Reading mode 15x",
-            l.status.x + l.status.width, 17.f * s, 15.5f * s, zoom);
+            l.status.x + l.status.width - 48.f * s, 17.f * s, 15.5f * s, zoom);
 
     const int a = static_cast<int>(std::count_if(state.units.begin(), state.units.end(),
         [](const Drone& d) { return d.team == Team::A; }));
@@ -1123,7 +1160,7 @@ int drawSpeedTrack(Rectangle track, int speed, bool enabled) {
         if (speed == i) rounded(seg, 7.f * s, Ink);
         else if (hover) rounded(seg, 7.f * s, Fade(Surface, .92f));
         centerIn(seg, names[i], 15.f * s, speed == i ? Lime : Secondary, true, .08f);
-        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) selected = i;
+        if (selectionPressed(hover)) selected = i;
     }
     return selected;
 }
@@ -1269,7 +1306,7 @@ int drawEvents(Rectangle box, const Session& app) {
         const bool on = mode == i;
         if (on) rounded(seg, 6.f * s, Ink);
         centerIn(seg, modes[i], 13.f * s, on ? Lime : Secondary, true, .08f);
-        if (over(seg) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) mode = i;
+        if (selectionPressed(over(seg))) mode = i;
     }
 
     const auto& events = app.simulation.eventHistory();
@@ -1371,7 +1408,7 @@ Pos hoveredCell(const Layout& l) {
 
 void commandBoxInput(const Layout& l, Session& app, OrderSelection awaiting, float viewScale) {
     if (!app.box.command) app.box = {};
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && over(l.field)) {
+    if (selectionPressed(over(l.field))) {
         app.box.active = true;
         app.box.command = true;
         app.box.start = mouse;
@@ -1436,7 +1473,7 @@ void boardInput(const Layout& l, Session& app, float viewScale) {
         app.select(0);
     }
 
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && over(l.field)) {
+    if (selectionPressed(over(l.field))) {
         app.box.active = true;
         app.box.moved = false;
         app.box.start = mouse;
@@ -1909,7 +1946,7 @@ void drawMenuChrome(float height, const MenuFrame& f, bool network, bool choosin
     const std::string scope = network ? "LOCAL & LAN" : "LOCAL ONLY";
     const float chipSize = 13.5f * s;
     const float chipW = textWidth(scope, chipSize, true, .12f) + 44.f * s;
-    const Rectangle chip{f.art.x + f.art.width - chipW,
+    const Rectangle chip{f.art.x + f.art.width - chipW - 40.f * s,
                          top + (markSize - 30.f * s) * .5f, chipW, 30.f * s};
     rounded(chip, 15.f * s, Fade(Surface, .8f));
     outline(chip, 15.f * s, 1.f, Border);
@@ -1959,7 +1996,7 @@ bool menuButton(Rectangle box, const std::string& title, const std::string& capt
         rounded(tag, 8.f * s, primary ? Fade(Ink, .12f) : Fade(Ink, .04f));
         centerIn(tag, key, keySize, primary ? Fade(Ink, .78f) : Secondary, true, .10f);
     }
-    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    return selectionPressed(hover);
 }
 
 bool ghostButton(Rectangle box, const std::string& text) {
@@ -1969,7 +2006,7 @@ bool ghostButton(Rectangle box, const std::string& text) {
     const float size = 19.f * s;
     label(text, box.x + (box.width - textWidth(text, size, true, .02f)) * .5f,
           box.y + (box.height - size) * .5f - s, size, hover ? Ink : Secondary, true, .02f);
-    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    return selectionPressed(hover);
 }
 
 // Draws the eyebrow, headline, subtitle and rule; returns the top of the body.
@@ -2017,7 +2054,7 @@ void drawAddressField(Rectangle box, Menu& menu, bool enabled) {
     const Rectangle paste{box.x + box.width - 82.f * s, box.y + 11.f * s, 68.f * s,
                           box.height - 22.f * s};
     const bool pasteHover = enabled && over(paste);
-    if (enabled && over(box) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (selectionPressed(enabled && over(box))) {
         menu.focus = true;
         if (pasteHover) {
             if (const char* clipboard = GetClipboardText()) setAddress(menu, clipboard);
@@ -2175,7 +2212,7 @@ MenuAction drawMapDialog(Menu& menu, const std::vector<MapDefinition>& maps,
         const bool hover = over(grow(box, lift * 8.f * s));
         lift += ((hover ? 1.f : 0.f) - lift) * blend;
         drawMapCard(grow(box, lift * 8.f * s), maps[index], hover);
-        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (selectionPressed(hover)) {
             menu.mapIndex = index;
             action = MenuAction::SelectMap;
         }
@@ -2442,15 +2479,33 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
     Menu menu;
     ReadingView view;
     VoiceCommands voice;
+    SoundEffects sound;
     while (!WindowShouldClose()) {
         const float width = static_cast<float>(GetScreenWidth());
         const float height = static_cast<float>(GetScreenHeight());
+        const float s = std::clamp(height / 900.f, 1.f, 1.22f);
+        const auto toggleBox = [&](bool inMatch) {
+            return Rectangle{width - 22.f - 38.f * s, (inMatch ? 10.f : 36.f) * s,
+                             38.f * s, 38.f * s};
+        };
+        const Vector2 pointer = GetMousePosition();
+        leftClickAvailable = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        selectionClicked = false;
+        const auto handleSoundToggle = [&](Rectangle box) {
+            const bool hovered = CheckCollisionPointRec(pointer, box);
+            if (hovered && leftClickAvailable) {
+                leftClickAvailable = false;
+                sound.toggleMuted();
+            }
+            return hovered;
+        };
         if (session && session->online) {
             session->pollMatch();
             if (match->status().phase == MatchPhase::Closed && session->running()) {
                 menu = Menu{};
                 menu.notice = match->status().message;
                 voice.cancel();
+                sound.resetMatch();
                 session.reset();
                 closeRoom();
             }
@@ -2472,6 +2527,8 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
                 }
             }
             if (!session) {
+                const Rectangle toggle = toggleBox(false);
+                const bool soundHovered = handleSoundToggle(toggle);
                 // Text input is consumed before the frame is drawn, so typing
                 // never depends on where drawing happens in the loop.
                 updateMenu(menu, match.get());
@@ -2479,6 +2536,8 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
                 ClearBackground(Paper);
                 const auto action = drawMenu(menu, maps, match.get(), matches != nullptr,
                                              width, height);
+                drawSoundToggle(toggle, s, soundHovered, sound);
+                if (selectionClicked) sound.playSelection();
                 EndDrawing();
                 switch (action) {
                 case MenuAction::Local:
@@ -2549,6 +2608,8 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
             }
         }
         Session& app = *session;
+        const Rectangle toggle = toggleBox(true);
+        const bool soundHovered = handleSoundToggle(toggle);
         view.update(width, height);
         const std::array<bool, 2> commandTeams{app.commandStatus(Team::A).has_value(),
                                                app.commandStatus(Team::B).has_value()};
@@ -2558,7 +2619,10 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         const float dt = std::min(GetFrameTime(), .25f);
         if (!app.paused || app.sinceTick < .15f) app.sinceTick += dt;
         const bool restart = app.local && IsKeyPressed(KEY_R);
-        if (restart) app.restart();
+        if (restart) {
+            app.restart();
+            sound.resetMatch();
+        }
         const bool canCommand = app.running() &&
             (!app.online || app.online->status().phase == MatchPhase::Playing);
         const bool voiceAvailable = canCommand && voice.supported() && (commandTeams[0] || commandTeams[1]);
@@ -2610,10 +2674,13 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         drawFooter(app, width, height);
         EndMode2D();
         if (voiceAvailable) drawVoiceStatus(voice, now, width);
+        drawSoundToggle(toggle, s, soundHovered, sound);
+        if (selectionClicked) sound.playSelection();
         EndDrawing();
 
         if (back) {
             voice.cancel();
+            sound.resetMatch();
             session.reset();
             closeRoom();
             menu = Menu{};
@@ -2621,6 +2688,7 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         }
         if (actions.restart) {
             app.restart();
+            sound.resetMatch();
             voice.cancel();
             voiceAction.command.reset();
         }
@@ -2650,6 +2718,7 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         if (actions.step) app.step();
         if (eventMode >= 0) app.radioOnly = eventMode == 0;
         app.changeSpeed(actions.speed);
+        sound.updateMatch(app.simulation, app.online ? std::optional<Team>{app.localTeam()} : std::nullopt);
     }
 
     voice.cancel();
@@ -2657,5 +2726,6 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
     ownedFonts.clear();
     session.reset();
     closeRoom();
+    sound.shutdown();
     CloseWindow();
 }
