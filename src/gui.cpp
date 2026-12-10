@@ -3,6 +3,7 @@
 #include "skygrid/simulation.hpp"
 #include "map_font_data.hpp"
 #include "raylib.h"
+#include "voice_commands.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -43,18 +44,6 @@ float tickSeconds(int speed) {
 }
 
 constexpr char CollaborativeLabel[] = u8"人机协同指挥";
-struct OrderButton {
-    TeamOrder order;
-    const char* label;
-    const char* fallback;
-};
-constexpr std::array<OrderButton, 5> OrderButtons{{
-    {TeamOrder::AllOutAttack, u8"全面进攻", "All-out"},
-    {TeamOrder::DefendBase, u8"基地防守", "Defend"},
-    {TeamOrder::SwarmAttack, u8"蜂群进攻", "Swarm"},
-    {TeamOrder::Rally, u8"区域集结", "Rally"},
-    {TeamOrder::Hold, u8"原地待命", "Hold"},
-}};
 
 // A single responsive type scale. Everything grows a little on larger windows,
 // but never shrinks below the 1440x900 baseline.
@@ -116,7 +105,7 @@ void loadMapFont(const std::vector<MapDefinition>& maps) {
     std::string titles = InDevelopment;
     titles += " AB";
     titles += CollaborativeLabel;
-    for (const auto& button : OrderButtons) titles += button.label;
+    for (const auto& order : MacroOrders) titles += order.label;
     for (const auto& map : maps) titles += map.name;
     std::vector<int> glyphs;
     for (const char* next = titles.c_str(); *next;) {
@@ -347,9 +336,9 @@ Layout arrange(float width, float height, bool showPolicies, bool online, size_t
     Layout l{};
     float boardH = std::max(420.f, height - boardY - 60.f * s);
     if (commandTeams != 0) {
-        l.ordersPerRow = std::min(OrderButtons.size(),
+        l.ordersPerRow = std::min(MacroOrders.size(),
             std::max(size_t{1}, static_cast<size_t>((boardW - 64.f * s) / (88.f * s))));
-        l.orderRows = (OrderButtons.size() + l.ordersPerRow - 1) / l.ordersPerRow;
+        l.orderRows = (MacroOrders.size() + l.ordersPerRow - 1) / l.ordersPerRow;
         const float commandHeight = (16.f + commandTeams * l.orderRows * 42.f) * s;
         boardH -= commandHeight + 12.f * s;
         l.teamCommands = {boardX, boardY + boardH + 12.f * s, boardW, commandHeight};
@@ -1193,9 +1182,7 @@ Actions drawControls(Rectangle box, const Session& app, const std::vector<Policy
     return actions;
 }
 
-struct CommandClick { Team team; TeamOrder order; };
-
-std::optional<CommandClick> drawTeamCommands(const Layout& l, const Session& app) {
+std::optional<MacroCommand> drawTeamCommands(const Layout& l, const Session& app) {
     if (l.ordersPerRow == 0) return std::nullopt;
     card(l.teamCommands);
     const float s = ui;
@@ -1203,19 +1190,19 @@ std::optional<CommandClick> drawTeamCommands(const Layout& l, const Session& app
     const float width = (l.teamCommands.width - 64.f * s - (l.ordersPerRow - 1) * gap)
                         / l.ordersPerRow;
     float y = l.teamCommands.y + 12.f * s;
-    std::optional<CommandClick> pressed;
+    std::optional<MacroCommand> pressed;
     for (Team team : {Team::A, Team::B}) {
         const auto status = app.commandStatus(team);
         if (!status) continue;
         const float x = l.teamCommands.x + 12.f * s;
         centerIn({x, y, 28.f * s, 34.f * s}, team == Team::A ? "A" : "B",
                  18.f * s, teamText(team), true);
-        for (size_t i = 0; i < OrderButtons.size(); ++i) {
-            const auto& option = OrderButtons[i];
+        for (size_t i = 0; i < MacroOrders.size(); ++i) {
+            const auto& option = MacroOrders[i];
             const Rectangle box{x + 40.f * s + (i % l.ordersPerRow) * (width + gap),
                                 y + (i / l.ordersPerRow) * 42.f * s, width, 34.f * s};
             if (buttonFrame(box, option.order == status->order, app.running() && !app.pendingDirectiveError))
-                pressed = CommandClick{team, option.order};
+                pressed = MacroCommand{team, option.order};
             centerCjkLabel(box, option.label, option.fallback, 17.f * s,
                            app.running() ? Ink : Muted);
         }
@@ -1346,6 +1333,31 @@ void drawFooter(const Session& app, float width, float height) {
     keys += "   M  Menu";
     right(keys,
           width - 22.f, y, 17.f * s, Secondary, false, .01f);
+}
+
+void drawVoiceStatus(const VoiceCommands& voice, double now, float width) {
+    const char* message = voice.message(now);
+    const float size = 15.f * ui;
+    if (!message) {
+        const std::string hint = "Hold Space to speak";
+        label(hint, (width - textWidth(hint, size, true)) * .5f, 22.f * ui, size, Secondary, true);
+        return;
+    }
+    const float bars = voice.capturing() ? 64.f * ui : 0.f;
+    const float padding = 12.f * ui;
+    const float w = textWidth(message, size, true) + 2.f * padding + bars;
+    const Rectangle box{(width - w) * .5f, 12.f * ui, w, 34.f * ui};
+    rounded(box, 10.f * ui, Ink);
+    if (voice.capturing()) {
+        float x = box.x + padding;
+        for (float level : voice.levels()) {
+            const float h = (2.f + 20.f * level) * ui;
+            rounded({x, box.y + (box.height - h) * .5f, 3.f * ui, h}, 1.5f * ui, Lime);
+            x += 5.f * ui;
+        }
+    }
+    label(message, box.x + padding + bars, box.y + (box.height - size) * .5f - ui,
+          size, Mist, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -2429,6 +2441,7 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
     std::optional<Session> session;
     Menu menu;
     ReadingView view;
+    VoiceCommands voice;
     while (!WindowShouldClose()) {
         const float width = static_cast<float>(GetScreenWidth());
         const float height = static_cast<float>(GetScreenHeight());
@@ -2437,6 +2450,7 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
             if (match->status().phase == MatchPhase::Closed && session->running()) {
                 menu = Menu{};
                 menu.notice = match->status().message;
+                voice.cancel();
                 session.reset();
                 closeRoom();
             }
@@ -2536,15 +2550,33 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         }
         Session& app = *session;
         view.update(width, height);
-        const size_t commandTeams = app.commandStatus(Team::A).has_value()
-                                  + app.commandStatus(Team::B).has_value();
+        const std::array<bool, 2> commandTeams{app.commandStatus(Team::A).has_value(),
+                                               app.commandStatus(Team::B).has_value()};
         const auto options = app.policyOptions();
-        const Layout l = arrange(width, height, !options.empty(), app.online != nullptr, commandTeams);
+        const Layout l = arrange(width, height, !options.empty(), app.online != nullptr,
+                                 commandTeams[0] + commandTeams[1]);
         const float dt = std::min(GetFrameTime(), .25f);
         if (!app.paused || app.sinceTick < .15f) app.sinceTick += dt;
-        if (app.local) {
-            if (IsKeyPressed(KEY_R)) app.restart();
-            if (IsKeyPressed(KEY_SPACE) && app.running()) app.paused = !app.paused;
+        const bool restart = app.local && IsKeyPressed(KEY_R);
+        if (restart) app.restart();
+        const bool canCommand = app.running() &&
+            (!app.online || app.online->status().phase == MatchPhase::Playing);
+        const bool voiceAvailable = canCommand && voice.supported() && (commandTeams[0] || commandTeams[1]);
+        const double now = GetTime();
+        VoiceCommands::Action voiceAction;
+        if (!canCommand || !IsWindowFocused() || IsWindowMinimized() || restart ||
+            IsKeyPressed(KEY_M) || IsKeyPressed(KEY_ESCAPE)) {
+            voice.cancel();
+        } else {
+            voiceAction = voice.update({IsKeyPressed(KEY_SPACE), IsKeyDown(KEY_SPACE),
+                                         IsKeyReleased(KEY_SPACE), now}, commandTeams, app.online != nullptr);
+            if (voiceAction.pause) app.paused = !app.paused;
+        }
+        // Keep polling focus events while a local voice request is active.
+        const bool keepPolling = voice.active() || voiceAction.command.has_value();
+        if (app.local && keepPolling != IsWindowState(FLAG_WINDOW_ALWAYS_RUN)) {
+            if (keepPolling) SetWindowState(FLAG_WINDOW_ALWAYS_RUN);
+            else ClearWindowState(FLAG_WINDOW_ALWAYS_RUN);
         }
         if (app.local || app.localTeam() == Team::A) {
             if (IsKeyPressed(KEY_ONE)) app.changeSpeed(0);
@@ -2572,20 +2604,26 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
         bool back = IsKeyPressed(KEY_M);
         if (app.online) back |= drawOnlineControls(l.controls, app, options, actions);
         else actions = drawControls(l.controls, app, options);
-        const auto command = drawTeamCommands(l, app);
+        const auto clickedCommand = drawTeamCommands(l, app);
         const int eventMode = drawEvents(l.events, app);
         drawInspector(l.unit, app);
         drawFooter(app, width, height);
         EndMode2D();
+        if (voiceAvailable) drawVoiceStatus(voice, now, width);
         EndDrawing();
 
         if (back) {
+            voice.cancel();
             session.reset();
             closeRoom();
             menu = Menu{};
             continue;
         }
-        if (actions.restart) app.restart();
+        if (actions.restart) {
+            app.restart();
+            voice.cancel();
+            voiceAction.command.reset();
+        }
         if (actions.toggle) app.paused = !app.paused;
         for (size_t side = 0; side < actions.policyIds.size(); ++side) {
             const auto& id = actions.policyIds[side];
@@ -2593,14 +2631,28 @@ void sky::runGui(const LocalSimulationFactory& createLocal, const std::vector<Ma
             const Team team = side == 0 ? Team::A : Team::B;
             const bool selected = app.local ? app.local->selectPolicy(team, id)
                                             : team == app.localTeam() && app.online->selectPolicy(id);
-            if (selected) app.forgetCommand(team);
+            if (selected) {
+                app.forgetCommand(team);
+                voice.cancel();
+                voiceAction.command.reset();
+            }
         }
-        if (command && app.sendDirective(command->team, command->order)) app.box = {};
+        if (clickedCommand) voice.cancel();
+        if (!app.running() || !IsWindowFocused() || IsWindowMinimized()) {
+            voice.cancel();
+            voiceAction.command.reset();
+        }
+        const auto command = clickedCommand ? clickedCommand : voiceAction.command;
+        if (command) {
+            if (app.sendDirective(command->team, command->order)) app.box = {};
+            else if (!clickedCommand) voice.rejected(now);
+        }
         if (actions.step) app.step();
         if (eventMode >= 0) app.radioOnly = eventMode == 0;
         app.changeSpeed(actions.speed);
     }
 
+    voice.cancel();
     for (Font& font : ownedFonts) UnloadFont(font);
     ownedFonts.clear();
     session.reset();

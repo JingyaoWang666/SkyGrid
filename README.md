@@ -43,7 +43,7 @@ SkyGrid 是一个 C++17 课程项目：两个阵营各守一座基地，三种�
 - **单一规则实现**：单机、联机和 RL 训练都调用同一个 `World::resolveTick`，不存在「训练环境和实机不一致」的问题。
 - **可接管，也可放手**：单击棋子即接管，方向键下指令；再次点击或按 Esc 交还 AI，AI 从下一 Tick 继续。
 - **策略可插拔**：`IPolicy` 是固定契约（观测 → 动作），内置 Rule、Random 与 Collaborative，模型适配器按同一接口注册即可接入。
-- **队级协同指挥**：新增的 Collaborative 策略把「全面进攻 / 基地防守 / 蜂群进攻 / 区域集结 / 原地待命」五种队级指令收进同一个策略实例，GUI、测试和未来的语音入口都走 `submitTeamDirective` 这一个入口。
+- **队级协同指挥**：Collaborative 策略支持「全面进攻 / 基地防守 / 蜂群进攻 / 区域集结 / 原地待命」。鼠标和 Windows 中文语音共用 `submitTeamDirective`。
 - **内置局域网对战**：房主进程内开 TCP 服务端并推进仿真，加入方只发指令、收快照，无需独立服务器。
 - **无图形可运行**：`SKYGRID_GUI=OFF` 即可在没有显卡/窗口的环境里跑仿真、跑 CTest、跑 RL 采样。
 - **结果可复现**：相同种子 + 相同指令序列，在同一工具链下得到相同棋局。
@@ -76,6 +76,8 @@ cmake -S . -B build-gui -G "Visual Studio 17 2022" -A x64
 cmake --build build-gui --config Release --target skygrid
 .\build-gui\Release\skygrid.exe
 ```
+
+如果构建目录继承了 Windows 的低完整性标签，请从普通用户目录启动语音测试版。具体步骤见 [Windows 语音引擎初始化失败](#windows-语音引擎初始化失败)。
 
 ### Linux 与 macOS
 
@@ -134,7 +136,8 @@ cmake --build build-gui -j
 | `Shift` + `方向键` | 激光棋子朝该方向射击 |
 | `E`（自毁棋子） | 追击当前标出的目标；再按一次或直接按方向键取消追击 |
 | `E`（携弹棋子） | 在当前格投放炸弹，下一 Tick 移动结算后起爆 |
-| `Space` | 暂停 / 继续 |
+| 短按 `Space`（单机） | 暂停 / 继续 |
+| 长按 `Space`（Windows 人机协同指挥） | 录制中文宏观指令，松开后识别 |
 | `N` | 暂停状态下单步推进一个 Tick |
 | `R` | 换一个随机种子，在当前地图重开 |
 | `1` / `2` / `3` | 切换速度：慢（450 ms/Tick）、正常（220 ms）、快（80 ms） |
@@ -162,7 +165,23 @@ cmake --build build-gui -j
 - 等待框选时按 `Esc` 会取消选择并回到原地待命。切换策略、按 `R` 重开或按 `M` 返回菜单都会清空未完成的指令选择；重开保留「人机协同指挥」这一策略选择，但指令恢复为原地待命。
 - 联机时，双方各自在右侧选择己方策略。选中人机协同指挥后，棋盘下方显示己方指令面板。加入方发送指令，由房主校验、执行并同步结果。
 
-五种指令都封装在 `CollaborativePolicy` 里，沿用 `IPolicy` 契约。单机和联机的 `submitTeamDirective` 入口接收同一个 `TeamDirective`，包含 `TeamOrder`、`EnemySelection` 或 `CommandArea`。后续语音输入可以复用这组指令类型。
+### 语音指挥（Windows）
+
+切换到「人机协同指挥」，按住空格约 0.25 秒，看到窗口顶部的音量条后说出指令。松开空格后开始识别，识别成功后对应按钮高亮。一次说一条指令，录音上限约 8 秒。
+
+- **单机**可以说「A 队全面进攻」或「B 队基地防守」。只有一队使用人机协同指挥时，可以直接说「基地防守」。两队都使用协同策略时，请说出队名。
+- **联机**直接说「基地防守」等指令，语音只控制自己的队伍。
+- 说「蜂群进攻」或「区域集结」后，继续用鼠标框选目标或区域。
+
+| 标准指令 | 也可以说 |
+| --- | --- |
+| 全面进攻 | 全力进攻 |
+| 基地防守 | 防守基地 |
+| 蜂群进攻 | 蜂群攻击 |
+| 区域集结 | 区域集合 |
+| 原地待命 | 原地等待 |
+
+使用默认麦克风和 Windows 简体中文（中国）语音识别组件，录音与识别在本机完成。Linux 和 macOS 可使用鼠标指挥。松开空格后若提示引擎不可用，见 [Windows 语音引擎初始化失败](#windows-语音引擎初始化失败)。若提示麦克风不可用，请检查默认输入设备和桌面应用的麦克风权限。
 
 ## 游戏规则
 
@@ -296,6 +315,9 @@ SkyGrid_v1/
 ├── src/
 │   ├── gui.cpp                  # 启动菜单、地图弹窗、房间界面与对局交互
 │   ├── gui_main.cpp             # 向 GUI 注入地图目录和对局工厂
+│   ├── voice_commands.*         # 空格按键状态、中文词表与队级指令映射
+│   ├── speech_input.hpp         # 录音与异步识别接口
+│   ├── speech_input_windows.cpp # Windows 麦克风采集与 SAPI 识别
 │   ├── map_catalog.cpp          # 内置地图布局
 │   ├── world.cpp                # 规则核心：移动、伤害、广播、结算
 │   ├── world_simulation.cpp     # World → ISimulation / ITeamSimulation 适配器
@@ -322,6 +344,8 @@ SkyGrid_v1/
 
 `gui_main.cpp` 将地图目录和创建对局的工厂回调注入 `runGui`。GUI 选出地图后，单机工厂创建 `ISimulation`，房主工厂创建 `IOnlineMatch`。两者均提供 `IPlayerSimulation`，供棋盘绘制和玩家操作共用。命令行与训练的默认地图为峡谷。
 
+`VoiceCommands` 根据对局模式生成候选短语，通过 `SpeechInput` 录音并异步匹配，再将结果映射为队伍和 `TeamOrder`。Windows 后端优先使用 OneCore，加载失败时尝试桌面引擎。鼠标和语音都通过 GUI 的 `sendDirective` 提交，界面通过 `teamCommandStatus` 显示指令和框选阶段。
+
 新增地图时，在 `src/map_catalog.cpp` 追加一项地图定义。选择界面自动生成预览，超过一页时自动分页。基地格、出生列和连通性要求见 [设计说明书的地图扩展一节](设计说明书.md#35-地图扩展)。
 
 | 接口 | 文件 | 职责 |
@@ -341,6 +365,28 @@ SkyGrid_v1/
 设计取舍、领域模型、设计模式的落点与测试清单见 [设计说明书.md](设计说明书.md)。
 
 ## 常见问题
+
+### Windows 语音引擎初始化失败
+
+长按空格有音量条，松开却提示 `Chinese speech unavailable` 时，先看提示中的错误码。已复现的一组是 OneCore `0x80045040` 和桌面引擎 `0x80070005`。工作区里的 `skygrid.exe` 继承了低完整性标签，导致游戏进程在初始化语音引擎时无法访问所需的注册表资源。即使从资源管理器双击，Windows 也会按文件的低完整性标签启动它。[Windows 完整性级别说明](https://learn.microsoft.com/windows/win32/secauthz/mandatory-integrity-control)
+
+可用 `icacls .\build-gui\Release\skygrid.exe` 检查文件标签。若显示 `Low Mandatory Level`，关闭正在运行的 SkyGrid，从 Windows 开始菜单打开普通 PowerShell，进入 `SkyGrid_v1/` 后运行下面的命令。每次重新编译后再复制一次，以便启动最新版本。
+
+```powershell
+& {
+    $runDir = Join-Path $env:LOCALAPPDATA 'SkyGrid'
+    $exe = Join-Path $runDir 'skygrid.exe'
+    New-Item -ItemType Directory -Path $runDir -Force -ErrorAction Stop | Out-Null
+    Copy-Item -LiteralPath '.\build-gui\Release\skygrid.exe' -Destination $exe -Force -ErrorAction Stop
+    & $exe
+}
+```
+
+经常测试语音时，也可以把快速开始中前两条 `cmake` 命令的 `build-gui` 参数都换成 `"$env:LOCALAPPDATA\SkyGrid\build-gui"`，然后用 `& "$env:LOCALAPPDATA\SkyGrid\build-gui\Release\skygrid.exe"` 启动。
+
+如果程序已在普通用户目录运行，仍提示引擎不可用，请在 Windows 语言选项中检查「中文（简体，中国）」的语音识别组件，并记录提示里的两个错误码。
+
+### 其他问题
 
 **Q：构建时报 `CMakeCache.txt directory ... is different`？**
 说明构建目录被移动过。删掉该目录（例如 `build-gui/`）重新配置即可，构建产物不需要保留。
