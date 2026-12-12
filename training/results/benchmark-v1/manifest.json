@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "native": {
+    "build": "MSVC 19.41.34123.0 Release",
+    "models_sha256": "d94d340b2dbd0dc1d5d8ab7f3693b9edd2f473c83c2765a2bb349aba048e2b26",
+    "environment": 2,
+    "policy": 1,
+    "max_ticks": 1200
+  },
+  "python": "3.12.10",
+  "encoding": 2,
+  "reward": 1,
+  "event_weights": {
+    "enemy_hits": 0.25,
+    "terrain_collisions": -0.1,
+    "ally_blast_hits": -0.25,
+    "base_hp_swing": 0.02
+  },
+  "terminal_bonus": {
+    "win": 25,
+    "loss": -25,
+    "draw": 0,
+    "timeout": 0
+  },
+  "models": {
+    "format": 1,
+    "layers": [
+      639,
+      128,
+      128,
+      36
+    ],
+    "ippo": {
+      "sha256": "f6fda83808a4fa684164aad9de927c5b0b0b7140fff6fcdabd56e368d2717c2f",
+      "bytes": 412352,
+      "checkpoint_sha256": "4e32af161f2c92337c593f581efff74585ca47e6e73130e4edc2a077500bab15",
+      "update": 80
+    },
+    "mappo": {
+      "sha256": "4731c796c11ec9d478422b143cd6281f0d4cb704ec72fb25e8358625f276c08a",
+      "bytes": 412352,
+      "checkpoint_sha256": "29e99146efffc0faa740de5ca6cc557f8c30efb6e5ab94b9ba5f783f6439937a",
+      "update": 20
+    }
+  },
+  "maps": [
+    "Canyon",
+    "Plains",
+    "Mountains"
+  ],
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "sides": [
+    "A",
+    "B"
+  ],
+  "groups": {
+    "1": [
+      "random",
+      "rule",
+      "autonomous"
+    ],
+    "2": [
+      "rule",
+      "rule",
+      "autonomous"
+    ],
+    "3": [
+      "ippo",
+      "rule",
+      "autonomous"
+    ],
+    "4": [
+      "mappo",
+      "rule",
+      "autonomous"
+    ],
+    "5": [
+      "mappo",
+      "ippo",
+      "autonomous"
+    ],
+    "6": [
+      "collaborative",
+      "rule",
+      "hold"
+    ],
+    "7": [
+      "collaborative",
+      "rule",
+      "scripted"
+    ]
+  },
+  "supplemental": {
+    "hold": "no commands",
+    "scripted": {
+      "1": "DefendBase",
+      "31": "AllOutAttack"
+    }
+  },
+  "comparison": "IPPO minus MAPPO, percentage points, draws in denominator",
+  "bootstrap": {
+    "block": "seed",
+    "repeats": 10000,
+    "rng_seed": 42,
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "method": "nearest rank"
+  },
+  "checks": {
+    "rows": 840,
+    "ticks": 199452,
+    "legacy_canyon_rows": 200,
+    "gui_simulation_rows": 840,
+    "identical_replay": true
+  },
+  "executable_sha256": {
+    "skygrid_benchmark.exe": "d8fa1ba652f7ade89710f85b7271e6ac8ed2ac43840fbf24f66acb01126d9376",
+    "skygrid_train.exe": "771c701b6f1b2c2492ee1c1781193b130d33cfcacf3df6fde52e2e2abe25bf5e"
+  },
+  "input_sha256": {
+    "training/results/ippo-v1/logs.zip": "5acfe94af8c7968189a18f845cf8be7e19d3f5310a143fd791b590b6423fbef1",
+    "training/results/ippo-v1/selection.json": "9e2d2b4d4f779098b1b24304fa74b5033c459f3c9c6abb8ec60e2be52fc8c2dc",
+    "training/results/mappo-v1/logs.zip": "788e7b5088d5572e6fb4295f806e12bf3745115d96871b4077eba15fe70f48e4",
+    "training/results/mappo-v1/selection.json": "22cfc755627627fc2ee521a8a62ecd613a72318f277a9f63b31b28a8f939e075"
+  },
+  "source_sha256": {
+    "CMakeLists.txt": "091ea8735932676b039793e4333ce22c3917acbfd930b0d2e6b581f8e4d22823",
+    "include/skygrid/builtin_policies.hpp": "d03e04a042c500227a0889067e4809c31e88690fb9f9f3b3fd3914b704778944",
+    "include/skygrid/collaborative_policy.hpp": "edb5e15ec1a60385fd20540f77b0196ab221311e994ba84a70c0465186c13f3f",
+    "include/skygrid/game_types.hpp": "001e0ede5d2180e1410c9e58222fdddad09e182e6a144b7865fcc2f75bfa3225",
+    "include/skygrid/gui.hpp": "46beb894b0f74dee1646c11478d38c32c0d686a01c48b5fb549672c46b884f85",
+    "include/skygrid/map_catalog.hpp": "f70359fd930b518678c14d4f89f4ff1d933280a0ccda37f6bbd17ddeeccb13cc",
+    "include/skygrid/online_match.hpp": "5d1ff32ddf86566374b5e31b0769811fffc0b140be985812694564e62373c70e",
+    "include/skygrid/policy.hpp": "73d9ca92e81d4272564ae6956d3dc641c75e814dc1bd05a9f2e24cfeb5812879",
+    "include/skygrid/policy_catalog.hpp": "d29339d7b8c1b3df736fe86da4c531ee1ec65cdf5642d7d2baf56180476f2c35",
+    "include/skygrid/simulation.hpp": "81c8582b46e71bb5fa053eebd2a9795e8c2f97531757de8c7af150e4418151f2",
+    "include/skygrid/team_command.hpp": "0f9135467a30cd3c505510ef3ec43e0a39d0cb7accf2b3296538fcaf4ef33a52",
+    "include/skygrid/world.hpp": "90f0192f64f448cdc0e7a5f79f94feea3e06e892b313e476a364989af576f723",
+    "include/skygrid/world_simulation.hpp": "03c9ec1c2a84483cc836e8e4788228e4649a669ceb63604d33b734a5f236ba8d",
+    "src/cli.cpp": "4af44fc606420b4ea202abd458d3673911cb49dfdf8d295d0bb0ec71c7e008af",
+    "src/gui.cpp": "8470eca951b6fd6eb0ea6a0692ea4006440c1ecfeaf54a3311287015d2eb3d1c",
+    "src/gui_main.cpp": "427417089bc442d3753994d13536d339e758119d6243500143c93753b7c9b26c",
+    "src/map_catalog.cpp": "2531d58bad60690385b849af0fb17f26dd7f1f5e61bef85d1d6aca6494b50e60",
+    "src/online_match.cpp": "67ea3376342624c02648416d8218301f154ad61bab14b3fde729234228808854",
+    "src/online_protocol.cpp": "31f700f1c49b49385784d0f5340ea679e2d59ff8e064735b5f68ddc22590a2f6",
+    "src/online_protocol.hpp": "56aeca18338768a7359821511e7d55b333c7a0d241dd4505b50a25683184e897",
+    "src/online_transport.cpp": "ba377c9cb56db7db463c9d2b1de1aacfdbac8afe8d1108dc48a3079c1fc10b43",
+    "src/online_transport.hpp": "bc82752ed9dd2e681ac8a0f8087f8e3370ac4d815068e2fa154a0ca880900f63",
+    "src/policies/actor_encoding.cpp": "72d3bfeb139a7c13a1de5e186caeff34fa26b515e72dffc211ce756b478a1112",
+    "src/policies/actor_encoding.hpp": "e0dbecebbed29deb1ceb4e2ca94eaaa2f4efec83ad0cc71ceb56bfcb1998e753",
+    "src/policies/actor_network.cpp": "b39f0f09f052f008a07d5dea3f43a8b69073bd84e6a7365f6b78f95f02c5e813",
+    "src/policies/actor_network.hpp": "ca20042574cf09db9294876cd57a235f3ce94005e736025b42c73596bf11f48d",
+    "src/policies/builtin_policies.cpp": "50a9e0274dece0ca21038d613755de76474f193785fba1cab5aa3ea3480dffd3",
+    "src/policies/CMakeLists.txt": "544aeeb418e1da9ce2bece59fd83e3d3a0b9dc297c14c7121d1ac9ba334acb40",
+    "src/policies/collaborative_policy.cpp": "2df00d4428f5f10f1f7467c7c0a226cfa278989a6ccefe8e5e89d438aa9e7df3",
+    "src/policies/policy_catalog.cpp": "edd536514140c4723c93a5f937fdc70e89817d3bd38fa56b507843055b5b2eb4",
+    "src/simulation.cpp": "31b587f40d3f0b38ce83316bbaf571cb6f5e37b1dee1bf656da1cc0920eab27c",
+    "src/sound_effects.cpp": "b84ba43cc9554fc00a081283514814f5d9034532153c2c03f9e5c3f75bea2bb3",
+    "src/sound_effects.hpp": "7fce7c9f9e3d15354a9c14570d7f22a5f006b0a5f2f05b8c4a04b6af292d74f9",
+    "src/speech_input.hpp": "a7abf0d52eb8477447270eb4fff7ea95b49f44a8e043494ff4d619bebbff033b",
+    "src/speech_input_windows.cpp": "0434360f7321b04c985f48b084ba35f1de181e5258ea491b82040bc58f0cb021",
+    "src/voice_commands.cpp": "5689e8d44c3ab59e79951068f97f49315aaf40200d6413a1ac521571c8d1bd0a",
+    "src/voice_commands.hpp": "4ee02270ff2200db23379638eff702493049653b0ddd6b9a8cda8ae67d5b7209",
+    "src/world.cpp": "6b28dca9bac4aaba958e36215611a46fda48dfec8aa1c71e8cfd8f4574b19538",
+    "src/world_simulation.cpp": "d31deddcd0a0d4bd8c6c6f0bf2e4a2aa8bf8e0ba6ef624d8c3b639c3ce5c776d",
+    "tests/actor_probe.cpp": "d42aad2c40d91b285b5f103223b255abbd078fec93c55f959506484cf21e4eb3",
+    "tests/test_actor_parity.py": "ba58661d356b97fa76414d712e618d5ab654e58594b86ec3d8bd5d6410a1a6ec",
+    "tests/test_benchmark.py": "6e4777441fbfea9be20f795eb1e4f0576e1c782ad7f55472347dddd61cfe5504",
+    "tests/test_ippo_evaluate.py": "14f94b6db18165c6d30a0bfe14e36488fca5e9199493b9e741befd0862dd6160",
+    "tests/test_ippo_model.py": "2093e86e8e859a8961943244bbb1f825e01dd270b801f526d0a72c878e42bdf6",
+    "tests/test_ippo_optimizer.py": "8b82aace89a26b47664167b7d43aef436fd29b28b9838e67252084b46e7aabff",
+    "tests/test_ippo_rollout.py": "b7cda575d1f9ff06a0d742f54623d478252aa7a0d72912fbcb55334f72774928",
+    "tests/test_ippo_selection.py": "e3b8bb73b4ac8c4ded06842f886b9dbb7f37610d046a819e10a38d2d381641d4",
+    "tests/test_ippo_training.py": "1abb00d9224ea0e414639ebcd5cfe28e253fbff061121857df4344a05c04331e",
+    "tests/test_mappo_curves.py": "170e139f9649bc610ba74e5ff4d76a3f946e4ddd70cf5157ee62b49fa2d8356a",
+    "tests/test_mappo_model.py": "1350caa315486b4c90a057b3edc71903c24c990552eca53076f7a582d233829d",
+    "tests/test_mappo_optimizer.py": "4ca269391af32e6fe45985718305a2c24bb09bd73c962adfa39f1e6e560f2773",
+    "tests/test_mappo_rollout.py": "227428224a5f70bcff8e1e37cf7cc23c41282f18c0aedcbe787352ea35649915",
+    "tests/test_mappo_training.py": "e1b537c44f80f0bdfac056800e93836d873b10224835001a0afed9561ccb4848",
+    "tests/test_neural_policies.cpp": "2da06d4e9ff4800b949b6b9959d1b0f7d879e2eee85522cdd01c50b3da3459c0",
+    "tests/test_online_match.cpp": "cee04d9ff00b474fce9cd481f23e9a2c3d7f768df68f40c78f979b651465f0ef",
+    "tests/test_skygrid_env.py": "4783bc6bea4eacbac1a7a34e0cfae7d64dcb80ee3c00ca41262989635f78f502",
+    "tests/test_training.cpp": "a3965253298d82125361f84a37ed4311443b7bcdc6583148c1de3b2acd1767d5",
+    "tests/test_training_history.py": "a8f99474a2064e129fa4ac083153cb164a97c5e5796deed9d32c191dc88790b1",
+    "tests/test_world.cpp": "6e92d8cf6784f09794004ba7fb769fa1d67740c5abcccb0abd53c89c5a9785f4",
+    "training/benchmark.cpp": "8b3073e6537edb240ff556e68d183b1c76ee8f84dd32be106047fe5022e1a0f4",
+    "training/check_ctde.py": "8e0611dbe77238709b7376935671fbdec873123718b8a46c478facd43a298923",
+    "training/compare_policies.py": "711a0bf882595b08b6504935bdf3860a9f9fe9a9cc0c4a0ade01cfe23a2597d3",
+    "training/environment.cpp": "5d565242ae24ab52cc848c62ad73d5169daab26c7255f0a5f645ec89c3a114fa",
+    "training/environment.hpp": "f710fdbf66e47bc826ddfe8ed1c13ef8bbd7bd36088d7a2cbe4c467ff0122b37",
+    "training/export_actors.py": "8ccd5e858793f1a1461b83a2df7eef3d5a978eade0208e54ff47ae2897d6cae0",
+    "training/ippo/__init__.py": "3f9ef094fa62c5f2917821122d8bd1bf4769e83acba5e7660782fed24670a4d6",
+    "training/ippo/checkpoint.py": "d6b396c089ca375717f2af8b89682ebd0ab5098c486fc55e4d93b5c67ef4cb00",
+    "training/ippo/curves.py": "daa97a8961a90cb6a306097a82e7270b309e6c3843d49ac8a2eb35df07989a4e",
+    "training/ippo/evaluate.py": "6833a8edae42f9b50d396d6fa6f49db2f22b2b98767ae11d74117bd54c092076",
+    "training/ippo/model.py": "03b6e273ddf0c7b65c492b9432c5ff4fe593ed4fb1bddc157596d0375b20f8cf",
+    "training/ippo/optimizer.py": "a06b153070880e7854c1600693f5490bf81f1373eb340981ca5783e782de3a62",
+    "training/ippo/rollout.py": "5cbda00fc3bfd3371c4b21fbaceb4a170a3dabc9cc0105130a707126587e507a",
+    "training/main.cpp": "138c372ba7f6aef8b0039e5c87fa4f559dc87ecf2cd173af0489293dbaa357a5",
+    "training/protocol.cpp": "eaa972b91adea50ac69f2d52a468dccbc37f088f85713ed3de65417dfb789f5c",
+    "training/skygrid_env.py": "353907ecaeb795d701c3eea31b82f750f39aadd159b2d0faf998bdd91d99954f",
+    "training/smoke.py": "ee640159712862f3b643ef718cb4bba0d7721ee3acb2032c957392a638d5491d",
+    "training/train_ppo.py": "8cee948bb4e86745ffa5252638ce13285f70903a3bfa5ce1e281043bb04ea78e",
+    "training/training_history.py": "e2e9aad96323ff54eb21afa97c4739e2a79344e932e240e7c308069cd8c13eb8",
+    "training/validate_ippo.py": "56668410d89770b552209034ef293713dae53a47bad83756cc0bda0a86113578",
+    "training/validate_ppo.py": "e83ce10ddaeb02b15347182020471664597e4492f062e9dc1a89d9f688c338c7"
+  },
+  "csv_sha256": {
+    "games.csv": "20130e95a1d5c7f3328b74a61799e89d672f14621528b87ee9ce9b20c9f84174",
+    "summary.csv": "3b1d7c503482bb767369cb2138961140b6ac0ba1dd6dbf4ecd9d5675a3d28d0a",
+    "by_map.csv": "c3d4ef66a9da69bc33b3ef0919f5ce1737e2ffbe0a1dd9e10c5031a132148e3a",
+    "by_side.csv": "1c8808a60268349362095f05d70c03cedb8aebf1a9dae4bba3cf0c1f23b91cb4",
+    "by_map_side.csv": "4628ea5524eddab347d9d461e9342f18b08f6933f9c8d3959e936c4728f26f93",
+    "paired.csv": "1b783a928ccd3da8c14042ca0ac8bf1b4758625abd9b0d29abc4497d6297f96a",
+    "training.csv": "9680309e5d828bf515d16c7660018ac2a56b0fa0be499b412361c9c610beefef"
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "probe_sha256": "68d3f7f835f6458456bf77f9068f62baac971e7465ee20b4fcb5f0d7a2cafabc",
+  "env_sha256": "522b3e85ce651b03fb4d8b9ed67137948dfbcbde372da6e99ae33c1627ec1ae6",
+  "logit_atol": 1e-05,
+  "logit_rtol": 0,
+  "opponent": "rule",
+  "max_ticks_per_case": 36,
+  "matched_ticks": 432,
+  "matched_decisions": 2028,
+  "algorithms": {
+    "ippo": {
+      "checkpoint_sha256": "4e32af161f2c92337c593f581efff74585ca47e6e73130e4edc2a077500bab15",
+      "matched_ticks": 216,
+      "matched_decisions": 1105,
+      "second_moves": 303,
+      "mirrored_second_moves": 85,
+      "mirrored_attacks": 110,
+      "with_radio": 689,
+      "with_enemies": 316,
+      "with_obstacles": 755,
+      "max_abs_logit_error": 2.86102294921875e-06,
+      "matched_features": 706095,
+      "matched_masks": 39780,
+      "checked_logits": 39780,
+      "mean_abs_logit_error": 1.969262997226723e-07
+    },
+    "mappo": {
+      "checkpoint_sha256": "29e99146efffc0faa740de5ca6cc557f8c30efb6e5ab94b9ba5f783f6439937a",
+      "matched_ticks": 216,
+      "matched_decisions": 923,
+      "second_moves": 172,
+      "mirrored_second_moves": 54,
+      "mirrored_attacks": 52,
+      "with_radio": 477,
+      "with_enemies": 282,
+      "with_obstacles": 642,
+      "max_abs_logit_error": 1.6689300537109375e-06,
+      "matched_features": 589797,
+      "matched_masks": 33228,
+      "checked_logits": 33228,
+      "mean_abs_logit_error": 8.041250929199415e-08
+    }
+  },
+  "cases": [
+    {
+      "algorithm": "ippo",
+      "map": "Canyon",
+      "seed": 990,
+      "side": "A",
+      "ticks": 36,
+      "decisions": 204
+    },
+    {
+      "algorithm": "mappo",
+      "map": "Canyon",
+      "seed": 990,
+      "side": "A",
+      "ticks": 36,
+      "decisions": 156
+    },
+    {
+      "algorithm": "ippo",
+      "map": "Canyon",
+      "seed": 990,
+      "side": "B",
+      "ticks": 36,
+      "decisions": 204
+    },
+    {
+      "algorithm": "mappo",
+      "map": "Canyon",
+      "seed": 990,
+      "side": "B",
+      "ticks": 36,
+      "decisions": 190
+    },
+    {
+      "algorithm": "ippo",
+      "map": "Plains",
+      "seed": 991,
+      "side": "A",
+      "ticks": 36,
+      "decisions": 165
+    },
+    {
+      "algorithm": "mappo",
+      "map": "Plains",
+      "seed": 991,
+      "side": "A",
+      "ticks": 36,
+      "decisions": 139
+    },
+    {
+      "algorithm": "ippo",
+      "map": "Plains",
+      "seed": 991,
+      "side": "B",
+      "ticks": 36,
+      "decisions": 163
+    },
+    {
+      "algorithm": "mappo",
+      "map": "Plains",
+      "seed": 991,
+      "side": "B",
+      "ticks": 36,
+      "decisions": 130
+    },
+    {
+      "algorithm": "ippo",
+      "map": "Mountains",
+      "seed": 992,
+      "side": "A",
+      "ticks": 36,
+      "decisions": 204
+    },
+    {
+      "algorithm": "mappo",
+      "map": "Mountains",
+      "seed": 992,
+      "side": "A",
+      "ticks": 36,
+      "decisions": 143
+    },
+    {
+      "algorithm": "ippo",
+      "map": "Mountains",
+      "seed": 992,
+      "side": "B",
+      "ticks": 36,
+      "decisions": 165
+    },
+    {
+      "algorithm": "mappo",
+      "map": "Mountains",
+      "seed": 992,
+      "side": "B",
+      "ticks": 36,
+      "decisions": 165
+    }
+  ],
+  "holdout": {
+    "ippo": {
+      "reference_sha256": "f48dadc5a17901c4c8bdbb0d9ab285f36c91a478d7fd7d64303cb4b321ca4b38",
+      "games": 120,
+      "matched": 120,
+      "differences": [],
+      "native_wins": 80
+    },
+    "mappo": {
+      "reference_sha256": "e79e4ddce822257da7355fe471a6d8e6161b6b465472e93bd5b2adc564322da6",
+      "games": 120,
+      "matched": 120,
+      "differences": [],
+      "native_wins": 67
+    }
+  }
+}

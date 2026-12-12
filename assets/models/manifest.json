@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "layers": [
+    639,
+    128,
+    128,
+    36
+  ],
+  "ippo": {
+    "sha256": "f6fda83808a4fa684164aad9de927c5b0b0b7140fff6fcdabd56e368d2717c2f",
+    "bytes": 412352,
+    "checkpoint_sha256": "4e32af161f2c92337c593f581efff74585ca47e6e73130e4edc2a077500bab15",
+    "update": 80
+  },
+  "mappo": {
+    "sha256": "4731c796c11ec9d478422b143cd6281f0d4cb704ec72fb25e8358625f276c08a",
+    "bytes": 412352,
+    "checkpoint_sha256": "29e99146efffc0faa740de5ca6cc557f8c30efb6e5ab94b9ba5f783f6439937a",
+    "update": 20
+  }
+}

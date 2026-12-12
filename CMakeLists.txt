@@ -25,11 +25,59 @@ add_library(skygrid_training training/environment.cpp)
 target_link_libraries(skygrid_training PUBLIC skygrid_core)
 add_executable(skygrid_train training/main.cpp)
 target_link_libraries(skygrid_train PRIVATE skygrid_training)
+add_executable(skygrid_benchmark training/benchmark.cpp)
+target_link_libraries(skygrid_benchmark PRIVATE skygrid_training)
+file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/assets/models/manifest.json" SKYGRID_MODEL_MANIFEST)
+target_compile_definitions(skygrid_benchmark PRIVATE
+    SKYGRID_BUILD="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION} $<CONFIG>"
+    SKYGRID_MODELS="${SKYGRID_MODEL_MANIFEST}")
 add_executable(skygrid_env training/protocol.cpp)
 target_link_libraries(skygrid_env PRIVATE skygrid_training)
 add_executable(skygrid_training_tests tests/test_training.cpp)
 target_link_libraries(skygrid_training_tests PRIVATE skygrid_training)
 add_test(NAME training_tests COMMAND skygrid_training_tests)
+add_executable(skygrid_neural_tests tests/test_neural_policies.cpp)
+target_link_libraries(skygrid_neural_tests PRIVATE skygrid_training)
+target_include_directories(skygrid_neural_tests PRIVATE src/policies)
+add_test(NAME neural_policy_tests COMMAND skygrid_neural_tests)
+set_tests_properties(neural_policy_tests PROPERTIES TIMEOUT 90)
+find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME training_client_tests COMMAND "${Python3_EXECUTABLE}" -B
+           "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_skygrid_env.py" "$<TARGET_FILE:skygrid_env>")
+  add_test(NAME training_replay COMMAND "${Python3_EXECUTABLE}" -B
+           "${CMAKE_CURRENT_SOURCE_DIR}/training/smoke.py" "$<TARGET_FILE:skygrid_env>")
+  set_tests_properties(training_client_tests training_replay PROPERTIES TIMEOUT 90)
+  if(Python3_VERSION VERSION_GREATER_EQUAL 3.10)
+    add_test(NAME benchmark_tests COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+             -s tests -p "test_benchmark*.py" -v)
+    add_test(NAME training_history_tests COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+             -s tests -p "test_training_history.py" -v)
+    set_tests_properties(benchmark_tests training_history_tests PROPERTIES TIMEOUT 90
+                         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -c
+                    "import importlib.util, sys; sys.exit(importlib.util.find_spec('torch') is None)"
+                    RESULT_VARIABLE SKYGRID_TORCH_MISSING)
+    if(SKYGRID_TORCH_MISSING EQUAL 0)
+      add_executable(skygrid_actor_probe tests/actor_probe.cpp)
+      target_link_libraries(skygrid_actor_probe PRIVATE skygrid_training)
+      target_include_directories(skygrid_actor_probe PRIVATE src/policies)
+      add_test(NAME actor_exports COMMAND "${Python3_EXECUTABLE}" -B -m training.export_actors --check)
+      add_test(NAME actor_parity COMMAND "${Python3_EXECUTABLE}" -B
+               "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_actor_parity.py"
+               "$<TARGET_FILE:skygrid_actor_probe>" "$<TARGET_FILE:skygrid_env>")
+      add_test(NAME ippo_tests COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+               -s tests -p "test_ippo*.py" -v)
+      add_test(NAME mappo_tests COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+               -s tests -p "test_mappo*.py" -v)
+      set_tests_properties(ippo_tests mappo_tests actor_exports actor_parity PROPERTIES TIMEOUT 180
+                           WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+                           ENVIRONMENT "SKYGRID_ENV=$<TARGET_FILE:skygrid_env>")
+    endif()
+  endif()
+else()
+  message(STATUS "Python 3.8+ not found, skipping training client tests")
+endif()
 if(SKYGRID_NETWORK)
   add_library(skygrid_network src/online_match.cpp src/online_protocol.cpp src/online_transport.cpp)
   target_link_libraries(skygrid_network PUBLIC skygrid_simulation_api)

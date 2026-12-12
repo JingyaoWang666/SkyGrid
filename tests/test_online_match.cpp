@@ -61,11 +61,18 @@ int main() {
           !guest->latestEvents().empty() && !guest->eventHistory().empty(), "unit HP and events arrive");
     const auto hostPolicies = host->availablePolicies();
     const auto guestPolicies = guest->availablePolicies();
-    check(hostPolicies.size() == 3 && guestPolicies.size() == hostPolicies.size() &&
-          std::equal(hostPolicies.begin(), hostPolicies.end(), guestPolicies.begin(),
+    check(std::equal(hostPolicies.begin(), hostPolicies.end(), guestPolicies.begin(), guestPolicies.end(),
               [](const PolicyOption& first, const PolicyOption& second) {
                   return first.id == second.id && first.label == second.label;
               }), "guest receives the host policy catalog");
+    const PolicyOption expected[]{{"rule", "Rule"}, {"random", "Random"},
+                                  {CollaborativePolicyId, "Collaborative"},
+                                  {"ippo", "IPPO"}, {"mappo", "MAPPO"}};
+    for (const auto& option : expected) {
+        check(std::count_if(hostPolicies.begin(), hostPolicies.end(), [&](const PolicyOption& entry) {
+            return entry.id == option.id && entry.label == option.label;
+        }) == 1, "each built-in and learned policy is advertised once");
+    }
     check(host->selectedPolicy() == "rule" && guest->selectedPolicy() == "rule" &&
           !guest->selectPolicy("missing"), "both sides default to Rule");
     for (const auto speed : {MatchSpeed::Slow, MatchSpeed::Fast, MatchSpeed::Normal}) {
@@ -131,6 +138,20 @@ int main() {
     waitFor(*host, *guest, [&] { return guest->selectedPolicy() == "random" && !guest->teamCommandStatus(); },
             "guest leaves collaborative policy");
     check(host->teamCommandStatus()->order == TeamOrder::DefendBase, "host order remains active");
+
+    check(guest->selectPolicy("mappo"), "guest selects MAPPO by catalog index");
+    waitFor(*host, *guest, [&] { return guest->selectedPolicy() == "mappo"; },
+            "host confirms the guest MAPPO selection");
+    check(host->selectedPolicy() == CollaborativePolicyId && host->teamCommandStatus() &&
+          host->teamCommandStatus()->order == TeamOrder::DefendBase,
+          "guest MAPPO selection preserves the host's collaborative order");
+    check(host->selectPolicy("ippo") && !host->teamCommandStatus(), "host switches to IPPO");
+    const int neuralTick = guest->snapshot().tick;
+    waitFor(*host, *guest, [&] { return guest->snapshot().tick > neuralTick; },
+            "a tick with both learned policies reaches the guest");
+    check(host->selectedPolicy() == "ippo" && guest->selectedPolicy() == "mappo" &&
+          !guest->teamCommandStatus() && host->speed() == MatchSpeed::Normal &&
+          guest->speed() == host->speed(), "learned policies preserve per-side choices and room speed");
 
     host.reset();
     const auto deadline = std::chrono::steady_clock::now() + 5s;
