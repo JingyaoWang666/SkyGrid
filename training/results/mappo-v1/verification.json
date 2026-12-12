@@ -1,0 +1,208 @@
+{
+  "algorithm": "mappo",
+  "checkpoint_sha256": "29e99146efffc0faa740de5ca6cc557f8c30efb6e5ab94b9ba5f783f6439937a",
+  "checkpoint_progress": {
+    "update": 20,
+    "episodes": 120,
+    "ticks": 25114,
+    "samples": 100920,
+    "optimizer_steps": 828
+  },
+  "initial_actors_equal": true,
+  "parameter_change_l2": {
+    "actor": 9.773719480936021,
+    "critic": 13.423838055024687,
+    "global_columns": 8.641092252540838
+  },
+  "all_ppo_metrics_finite": true,
+  "training_and_screening_terrain_collisions": 0,
+  "matched_screening_replay": 12,
+  "matched_holdout_replay": 120,
+  "previous_ippo_replay_unchanged": true,
+  "totals": {
+    "episodes": 3360,
+    "samples": 3726538,
+    "ticks": 756893,
+    "optimizer_steps": 41056,
+    "update": 560,
+    "screening_games": 336,
+    "selection_games": 240
+  },
+  "diagnostics": {
+    "task4-reference": {
+      "paired_scenarios_equal_to_task3": 720,
+      "resume": {
+        "source": "task4-reference",
+        "resume_from": 20,
+        "checkpoint_sha256": "792ea93f30226ead4b6d0d5e72de08918e46365b074e7cd537297a3e23cf43e0",
+        "reproduced_update": 21,
+        "identical_excluding_elapsed_seconds": true
+      },
+      "kl_stop_updates": 0,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -24.266666666666666,
+        "mean_ticks": 102.81666666666666,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -18.299999999999997,
+        "mean_ticks": 212.45,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "task4-tuned": {
+      "paired_scenarios_equal_to_task3": 720,
+      "resume": {
+        "source": "task4-tuned",
+        "resume_from": 20,
+        "checkpoint_sha256": "f13b3232aa5b6076ddbfe311b194667c5b2e807543f0567d08e188357bb9a68e",
+        "reproduced_update": 21,
+        "identical_excluding_elapsed_seconds": true
+      },
+      "kl_stop_updates": 25,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -22.995833333333334,
+        "mean_ticks": 118.01666666666667,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -20.708333333333332,
+        "mean_ticks": 178.15,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "task4-credit": {
+      "paired_scenarios_equal_to_task3": 720,
+      "resume": {
+        "source": "task4-credit",
+        "resume_from": 20,
+        "checkpoint_sha256": "220e8152085e3a322283d62ed9d6d53f5db26509ee06883aa00827e44333dc5c",
+        "reproduced_update": 21,
+        "identical_excluding_elapsed_seconds": true
+      },
+      "kl_stop_updates": 20,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -23.079166666666666,
+        "mean_ticks": 118.83333333333333,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 56,
+        "draws": 4,
+        "timeouts": 4,
+        "win_rate": 0.0,
+        "mean_return": -11.484499999999999,
+        "mean_ticks": 293.1,
+        "mean_base_hp_swing": -96.93333333333334,
+        "terrain_collisions": 0
+      }
+    },
+    "task4-progress": {
+      "paired_scenarios_equal_to_task3": 720,
+      "resume": {
+        "source": "task4-progress",
+        "resume_from": 20,
+        "checkpoint_sha256": "e0975fd93f0832e07dbf94cea0747ecf7778a8f7e08dd23a6a6a757cf0688a4b",
+        "reproduced_update": 21,
+        "identical_excluding_elapsed_seconds": true
+      },
+      "kl_stop_updates": 1,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -22.891666666666666,
+        "mean_ticks": 127.01666666666667,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 7,
+        "losses": 53,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.11666666666666667,
+        "mean_return": -9.809333333333331,
+        "mean_ticks": 259.3666666666667,
+        "mean_base_hp_swing": -82.13333333333334,
+        "terrain_collisions": 0
+      }
+    },
+    "task4-dense": {
+      "paired_scenarios_equal_to_task3": 480,
+      "resume": {
+        "source": "task4-dense",
+        "resume_from": 20,
+        "checkpoint_sha256": "9449ee2e53454274645fb22358a139a3082de8b678a69668dc1f02795c84e0a2",
+        "reproduced_update": 21,
+        "identical_excluding_elapsed_seconds": true
+      },
+      "kl_stop_updates": 7,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -20.914166666666667,
+        "mean_ticks": 164.9,
+        "mean_base_hp_swing": -98,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 17,
+        "losses": 43,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.2833333333333333,
+        "mean_return": 2.475666666666669,
+        "mean_ticks": 310.96666666666664,
+        "mean_base_hp_swing": -40.8,
+        "terrain_collisions": 0
+      }
+    }
+  }
+}

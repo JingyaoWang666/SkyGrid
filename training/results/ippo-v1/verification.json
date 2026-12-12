@@ -1,0 +1,163 @@
+{
+  "sha256": "4e32af161f2c92337c593f581efff74585ca47e6e73130e4edc2a077500bab15",
+  "screening_games_identical": 12,
+  "resume_from": 60,
+  "reproduced_update": 61,
+  "metrics_identical_excluding_elapsed_seconds": true,
+  "checkpoint_progress": {
+    "update": 80,
+    "episodes": 480,
+    "ticks": 119457,
+    "samples": 719564,
+    "optimizer_steps": 5422
+  },
+  "holdout_games_identical": 120,
+  "totals": {
+    "episodes": 3360,
+    "samples": 3226454,
+    "ticks": 645597,
+    "optimizer_steps": 36041,
+    "update": 560,
+    "screening_games": 336,
+    "selection_games": 240
+  },
+  "all_ppo_metrics_finite": true,
+  "training_and_screening_terrain_collisions": 0,
+  "run_diagnostics": {
+    "task3-reference": {
+      "kl_stop_updates": 0,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -24.183333333333334,
+        "mean_ticks": 97.56666666666666,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -18.2125,
+        "mean_ticks": 199.71666666666667,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "task3-tuned": {
+      "kl_stop_updates": 24,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -23.295833333333334,
+        "mean_ticks": 115.25,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -19.7375,
+        "mean_ticks": 174.73333333333332,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "task3-credit": {
+      "kl_stop_updates": 19,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -23.954166666666666,
+        "mean_ticks": 105.18333333333334,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -19.9,
+        "mean_ticks": 173.13333333333333,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "task3-progress": {
+      "kl_stop_updates": 3,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -23.182,
+        "mean_ticks": 117.7,
+        "mean_base_hp_swing": -99.93333333333334,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 5,
+        "losses": 55,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.08333333333333333,
+        "mean_return": -9.3685,
+        "mean_ticks": 307.28333333333336,
+        "mean_base_hp_swing": -82.8,
+        "terrain_collisions": 0
+      }
+    },
+    "task3-dense": {
+      "kl_stop_updates": 9,
+      "first_10_rounds": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -22.364,
+        "mean_ticks": 138.73333333333332,
+        "mean_base_hp_swing": -99.86666666666666,
+        "terrain_collisions": 0
+      },
+      "last_10_rounds": {
+        "n_games": 60,
+        "wins": 30,
+        "losses": 30,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.5,
+        "mean_return": 8.896666666666667,
+        "mean_ticks": 226.06666666666666,
+        "mean_base_hp_swing": 5.666666666666667,
+        "terrain_collisions": 0
+      }
+    }
+  }
+}

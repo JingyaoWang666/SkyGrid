@@ -1,8 +1,10 @@
 #include "../training/environment.hpp"
+#include "skygrid/builtin_policies.hpp"
 #include "skygrid/world_simulation.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 using namespace sky;
 
@@ -74,6 +76,127 @@ void testTrainingResult() {
           terminal.observations.empty(), "base destruction ends the episode");
     check(terminal.enemyHits == 1 && std::abs(terminal.reward - 25.33) < 1e-9,
           "unit hit and base damage are counted separately from winning");
+}
+
+void testAutomaticPlayParity() {
+    // Play the same Rule vs Rule opening through the game and the external-action API.
+    constexpr unsigned seed = 42;
+    training::Environment env;
+    for (const auto& map : mapCatalog()) {
+        for (Team team : {Team::A, Team::B}) {
+            World game(seed, map.blocked);
+            auto turns = env.reset(seed, team, "rule", map.blocked);
+            const size_t own = team == Team::A ? 0 : 1;
+            std::mt19937 rng(seed ^ (team == Team::A ? 0x9e3779b9u : 0x85ebca6bu));
+            RulePolicy learner;
+            for (int tick = 1; tick <= 6 * SpawnEvery; ++tick) {
+                game.prepareTick();
+                const auto expected = game.policyTurns(team);
+                check(turns.size() == expected.size(), "same live agents in both decision frames");
+                std::vector<PolicyOrder> orders;
+                for (size_t i = 0; i < turns.size(); ++i) {
+                    const auto& a = turns[i].observation;
+                    const auto& b = expected[i].observation;
+                    check(turns[i].id == expected[i].id && a.tick == tick &&
+                          a.self.pos == b.self.pos && a.self.kind == b.self.kind &&
+                          a.self.hp == b.self.hp && a.self.bombAvailable == b.self.bombAvailable &&
+                          a.ownBase.hp == b.ownBase.hp && a.enemyBase.hp == b.enemyBase.hp &&
+                          a.obstacles == b.obstacles && a.moveMask == b.moveMask &&
+                          a.secondMoveMask == b.secondMoveMask && a.attackMask == b.attackMask,
+                          "training decisions match the game on the selected terrain and side");
+                    orders.push_back({turns[i].id, learner.decide(a, rng)});
+                }
+                game.step();
+                auto result = env.step(orders);
+                const auto& metrics = game.lastMetrics();
+                check(result.tick == tick && result.outcome == game.snapshot().outcome &&
+                      result.enemyHits == metrics.enemyHits[own] &&
+                      result.terrainCollisions == metrics.terrainCollisions[own] &&
+                      result.allyBlastHits == metrics.allyBlastHits[own],
+                      "external orders match automatic play and report this side's metrics");
+                if (result.outcome != Outcome::Running) break;
+                turns = std::move(result.observations);
+            }
+        }
+    }
+}
+
+void testAgentLifecycle() {
+    training::Environment env;
+    env.reset(42, Team::B);
+    auto& state = const_cast<Snapshot&>(env.snapshot());
+    state.units = {
+        DroneFactory::create(2, Team::B, Kind::Bomber, {W-2,H/2}),
+        DroneFactory::create(4, Team::B, Kind::Laser, {W-3,H/2}),
+    };
+    const auto blast = env.step({{2, {{W-2,H/2}, {}, AttackIntent::DropBomb}}});
+    check(blast.allyBlastHits == 1 && blast.enemyHits == 0 && blast.baseHpSwing == -40 &&
+          std::abs(blast.reward + 1.05) < 1e-9, "B pays for friendly damage to units and its base");
+    check(blast.observations.size() == 1 && blast.observations.front().id == 2 &&
+          !blast.observations.front().observation.attackMask[5],
+          "removed agent leaves the batch and the surviving bomber has spent its bomb");
+    const auto idle = env.step({});
+    check(idle.allyBlastHits == 0 && idle.baseHpSwing == 0 && idle.reward == 0,
+          "metrics do not carry over to the next step");
+
+    env.reset(42, Team::B);
+    auto& respawn = const_cast<Snapshot&>(env.snapshot());
+    respawn.tick = SpawnEvery - 2;
+    respawn.units = {DroneFactory::create(2, Team::B, Kind::Ram, {1,H/2})};
+    const auto empty = env.step({{2, {{0,H/2}, {}}}});
+    check(empty.observations.empty() && !empty.terminated && !empty.truncated &&
+          empty.baseHpSwing == 28 && std::abs(empty.reward - 0.56) < 1e-9,
+          "losing the last agent does not end the team episode");
+    const auto arrival = env.step({});
+    check(arrival.tick == SpawnEvery - 1 && arrival.observations.size() == 1 &&
+          arrival.observations.front().id != 2 &&
+          arrival.observations.front().observation.tick == SpawnEvery,
+          "the decision frame includes newly spawned agents after an empty frame");
+    const auto& agent = arrival.observations.front();
+    const Pos target = agent.observation.self.pos + MoveOffsets[4];
+    const auto moved = env.step({{agent.id, {target, {}}}});
+    check(moved.tick == SpawnEvery && moved.observations.size() == 1 &&
+          moved.observations.front().observation.self.pos == target,
+          "the new agent acts on its spawn tick");
+}
+
+void testEpisodeBoundaries() {
+    training::Environment env;
+    const auto requireReset = [&] {
+        try { env.step({}); }
+        catch (const std::logic_error&) { return; }
+        throw std::runtime_error("step outside an episode must require reset");
+    };
+    requireReset();
+    env.reset(42);
+    auto& state = const_cast<Snapshot&>(env.snapshot());
+    state.tick = MaxTicks - 1;
+    const auto penultimate = env.step({});
+    check(!penultimate.terminated && !penultimate.truncated, "last decision is still playable");
+    const auto timeout = env.step({});
+    check(timeout.tick == MaxTicks && timeout.truncated && !timeout.terminated &&
+          timeout.observations.empty() && timeout.outcome == Outcome::Draw &&
+          timeout.reward == 0, "time limit alone truncates with no victory bonus");
+    requireReset();
+
+    for (bool draw : {false, true}) {
+        env.reset(42, Team::B);
+        auto& last = const_cast<Snapshot&>(env.snapshot());
+        last.tick = MaxTicks;
+        last.bases[0].hp = last.bases[1].hp = 1;
+        last.units = {
+            DroneFactory::create(2, Team::B, Kind::Bomber, {W-2,H/2}),
+            DroneFactory::create(4, Team::B, Kind::Bomber, {1,H/2}),
+        };
+        std::vector<PolicyOrder> orders{{2, {{W-2,H/2}, {}, AttackIntent::DropBomb}}};
+        if (draw) orders.push_back({4, {{1,H/2}, {}, AttackIntent::DropBomb}});
+        const auto end = env.step(orders);
+        check(end.terminated && !end.truncated && end.observations.empty() &&
+              end.outcome == (draw ? Outcome::Draw : Outcome::A) &&
+              std::abs(end.reward - (draw ? 0.0 : -25.02)) < 1e-9,
+              "base destruction overrides timeout, counting only actual HP loss and result");
+        requireReset();
+    }
 }
 
 void testSwitch() {
@@ -211,6 +334,9 @@ void testCollaborativeAttack() {
 int main() {
     testDecisionFrame();
     testTrainingResult();
+    testAutomaticPlayParity();
+    testAgentLifecycle();
+    testEpisodeBoundaries();
     testSwitch();
     testSwarmDirective();
     testSwarmBaseTarget();

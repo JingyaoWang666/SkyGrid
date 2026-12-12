@@ -1,0 +1,63 @@
+{
+  "checkpoint_sha256": "29e99146efffc0faa740de5ca6cc557f8c30efb6e5ab94b9ba5f783f6439937a",
+  "env_sha256": "d8878d5bf13537d264b93d7ec83b73c1d3fef423e45a8819f56bab71990c3557",
+  "games": [
+    {
+      "seed": 990,
+      "map": "Canyon",
+      "side": "A",
+      "ticks": 349,
+      "decisions": 1426,
+      "values_changed_when_global_zeroed": 1426,
+      "outcome": 1
+    },
+    {
+      "seed": 990,
+      "map": "Canyon",
+      "side": "B",
+      "ticks": 642,
+      "decisions": 5748,
+      "values_changed_when_global_zeroed": 5748,
+      "outcome": 1
+    },
+    {
+      "seed": 991,
+      "map": "Plains",
+      "side": "A",
+      "ticks": 90,
+      "decisions": 366,
+      "values_changed_when_global_zeroed": 366,
+      "outcome": 1
+    },
+    {
+      "seed": 991,
+      "map": "Plains",
+      "side": "B",
+      "ticks": 197,
+      "decisions": 794,
+      "values_changed_when_global_zeroed": 794,
+      "outcome": 2
+    },
+    {
+      "seed": 992,
+      "map": "Mountains",
+      "side": "A",
+      "ticks": 402,
+      "decisions": 2484,
+      "values_changed_when_global_zeroed": 2484,
+      "outcome": 2
+    },
+    {
+      "seed": 992,
+      "map": "Mountains",
+      "side": "B",
+      "ticks": 658,
+      "decisions": 4127,
+      "values_changed_when_global_zeroed": 4127,
+      "outcome": 1
+    }
+  ],
+  "matched_ticks": 2338,
+  "matched_decisions": 14945,
+  "values_changed_when_global_zeroed": 14945
+}

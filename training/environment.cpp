@@ -7,12 +7,14 @@
 namespace sky::training {
 Environment::Environment(RewardConfig rewards) : rewards_(rewards) {}
 
-std::vector<PolicyTurn> Environment::reset(unsigned seed, Team learner, const std::string& opponent) {
+std::vector<PolicyTurn> Environment::reset(unsigned seed, Team learner, const std::string& opponent,
+                                           const MapTerrain& terrain) {
+    if (learner != Team::A && learner != Team::B) throw std::invalid_argument("invalid team");
     const auto& catalog = policyCatalog();
     const auto entry = std::find_if(catalog.begin(), catalog.end(),
         [&](const PolicyRegistration& policy) { return policy.option.id == opponent; });
     if (entry == catalog.end()) throw std::invalid_argument("unknown opponent policy");
-    World next(seed);
+    World next(seed, terrain);
     const auto opponentTeam = learner == Team::A ? Team::B : Team::A;
     next.setPolicy(opponentTeam, entry->create(opponentTeam));
     next.prepareTick();

@@ -1,0 +1,160 @@
+{
+  "mappo": {
+    "overall": {
+      "n_games": 120,
+      "wins": 67,
+      "losses": 50,
+      "draws": 3,
+      "timeouts": 2,
+      "win_rate": 0.5583333333333333,
+      "mean_return": 14.735083333333336,
+      "mean_ticks": 290.98333333333335,
+      "mean_base_hp_swing": 21.233333333333334,
+      "terrain_collisions": 0
+    },
+    "maps": {
+      "Canyon": {
+        "n_games": 40,
+        "wins": 26,
+        "losses": 13,
+        "draws": 1,
+        "timeouts": 0,
+        "win_rate": 0.65,
+        "mean_return": 21.636500000000005,
+        "mean_ticks": 318.3,
+        "mean_base_hp_swing": 41.2,
+        "terrain_collisions": 0
+      },
+      "Plains": {
+        "n_games": 40,
+        "wins": 40,
+        "losses": 0,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 1.0,
+        "mean_return": 33.5815,
+        "mean_ticks": 145.825,
+        "mean_base_hp_swing": 94.7,
+        "terrain_collisions": 0
+      },
+      "Mountains": {
+        "n_games": 40,
+        "wins": 1,
+        "losses": 37,
+        "draws": 2,
+        "timeouts": 2,
+        "win_rate": 0.025,
+        "mean_return": -11.012749999999995,
+        "mean_ticks": 408.825,
+        "mean_base_hp_swing": -72.2,
+        "terrain_collisions": 0
+      }
+    },
+    "sides": {
+      "A": {
+        "n_games": 60,
+        "wins": 36,
+        "losses": 21,
+        "draws": 3,
+        "timeouts": 2,
+        "win_rate": 0.6,
+        "mean_return": 16.762833333333333,
+        "mean_ticks": 280.21666666666664,
+        "mean_base_hp_swing": 29.6,
+        "terrain_collisions": 0
+      },
+      "B": {
+        "n_games": 60,
+        "wins": 31,
+        "losses": 29,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.5166666666666667,
+        "mean_return": 12.707333333333338,
+        "mean_ticks": 301.75,
+        "mean_base_hp_swing": 12.866666666666667,
+        "terrain_collisions": 0
+      }
+    },
+    "sha256": "29e99146efffc0faa740de5ca6cc557f8c30efb6e5ab94b9ba5f783f6439937a"
+  },
+  "ippo": {
+    "overall": {
+      "n_games": 120,
+      "wins": 80,
+      "losses": 39,
+      "draws": 1,
+      "timeouts": 1,
+      "win_rate": 0.6666666666666666,
+      "mean_return": 16.99925,
+      "mean_ticks": 201.8,
+      "mean_base_hp_swing": 43.4,
+      "terrain_collisions": 0
+    },
+    "maps": {
+      "Canyon": {
+        "n_games": 40,
+        "wins": 31,
+        "losses": 9,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.775,
+        "mean_return": 21.83825,
+        "mean_ticks": 165.225,
+        "mean_base_hp_swing": 61.6,
+        "terrain_collisions": 0
+      },
+      "Plains": {
+        "n_games": 40,
+        "wins": 34,
+        "losses": 6,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.85,
+        "mean_return": 26.31775,
+        "mean_ticks": 162.3,
+        "mean_base_hp_swing": 76.2,
+        "terrain_collisions": 0
+      },
+      "Mountains": {
+        "n_games": 40,
+        "wins": 15,
+        "losses": 24,
+        "draws": 1,
+        "timeouts": 1,
+        "win_rate": 0.375,
+        "mean_return": 2.841750000000001,
+        "mean_ticks": 277.875,
+        "mean_base_hp_swing": -7.6,
+        "terrain_collisions": 0
+      }
+    },
+    "sides": {
+      "A": {
+        "n_games": 60,
+        "wins": 36,
+        "losses": 24,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.6,
+        "mean_return": 13.274000000000001,
+        "mean_ticks": 205.11666666666667,
+        "mean_base_hp_swing": 31.2,
+        "terrain_collisions": 0
+      },
+      "B": {
+        "n_games": 60,
+        "wins": 44,
+        "losses": 15,
+        "draws": 1,
+        "timeouts": 1,
+        "win_rate": 0.7333333333333333,
+        "mean_return": 20.7245,
+        "mean_ticks": 198.48333333333332,
+        "mean_base_hp_swing": 55.6,
+        "terrain_collisions": 0
+      }
+    },
+    "sha256": "4e32af161f2c92337c593f581efff74585ca47e6e73130e4edc2a077500bab15"
+  }
+}

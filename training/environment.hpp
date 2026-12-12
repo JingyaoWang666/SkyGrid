@@ -3,7 +3,7 @@
 #include <string>
 
 namespace sky::training {
-inline constexpr int EnvironmentVersion = 1;
+inline constexpr int EnvironmentVersion = 2;
 
 struct RewardConfig {
     double enemyHit = 0.25;
@@ -26,8 +26,11 @@ class Environment {
 public:
     explicit Environment(RewardConfig rewards = {});
     std::vector<PolicyTurn> reset(unsigned seed, Team learner = Team::A,
-                                  const std::string& opponent = "rule");
+                                  const std::string& opponent = "rule",
+                                  const MapTerrain& terrain = defaultMap().blocked);
     StepResult step(const std::vector<PolicyOrder>& actions);
+    // While running this is the prepared decision frame (including arrivals),
+    // one tick ahead of StepResult::tick. At episode end it is the final board.
     const Snapshot& snapshot() const { return world_.snapshot(); }
 
 private:

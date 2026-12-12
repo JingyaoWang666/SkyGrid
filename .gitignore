@@ -33,6 +33,8 @@ venv/
 
 # ---- Training output ------------------------------------------------------
 *.csv
+!training/results/benchmark-v1/*.csv
+training/runs/
 
 # ---- OS clutter -----------------------------------------------------------
 .DS_Store

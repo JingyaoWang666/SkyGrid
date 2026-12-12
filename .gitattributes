@@ -1,0 +1,3 @@
+assets/models/*.sga binary
+assets/models/manifest.json text eol=lf
+training/results/benchmark-v1/*.csv text eol=lf

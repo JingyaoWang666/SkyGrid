@@ -1,0 +1,160 @@
+{
+  "ippo": {
+    "overall": {
+      "n_games": 120,
+      "wins": 80,
+      "losses": 39,
+      "draws": 1,
+      "timeouts": 1,
+      "win_rate": 0.6666666666666666,
+      "mean_return": 16.99925,
+      "mean_ticks": 201.8,
+      "mean_base_hp_swing": 43.4,
+      "terrain_collisions": 0
+    },
+    "maps": {
+      "Canyon": {
+        "n_games": 40,
+        "wins": 31,
+        "losses": 9,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.775,
+        "mean_return": 21.83825,
+        "mean_ticks": 165.225,
+        "mean_base_hp_swing": 61.6,
+        "terrain_collisions": 0
+      },
+      "Plains": {
+        "n_games": 40,
+        "wins": 34,
+        "losses": 6,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.85,
+        "mean_return": 26.31775,
+        "mean_ticks": 162.3,
+        "mean_base_hp_swing": 76.2,
+        "terrain_collisions": 0
+      },
+      "Mountains": {
+        "n_games": 40,
+        "wins": 15,
+        "losses": 24,
+        "draws": 1,
+        "timeouts": 1,
+        "win_rate": 0.375,
+        "mean_return": 2.841750000000001,
+        "mean_ticks": 277.875,
+        "mean_base_hp_swing": -7.6,
+        "terrain_collisions": 0
+      }
+    },
+    "sides": {
+      "A": {
+        "n_games": 60,
+        "wins": 36,
+        "losses": 24,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.6,
+        "mean_return": 13.274000000000001,
+        "mean_ticks": 205.11666666666667,
+        "mean_base_hp_swing": 31.2,
+        "terrain_collisions": 0
+      },
+      "B": {
+        "n_games": 60,
+        "wins": 44,
+        "losses": 15,
+        "draws": 1,
+        "timeouts": 1,
+        "win_rate": 0.7333333333333333,
+        "mean_return": 20.7245,
+        "mean_ticks": 198.48333333333332,
+        "mean_base_hp_swing": 55.6,
+        "terrain_collisions": 0
+      }
+    },
+    "sha256": "4e32af161f2c92337c593f581efff74585ca47e6e73130e4edc2a077500bab15"
+  },
+  "task2": {
+    "overall": {
+      "n_games": 120,
+      "wins": 0,
+      "losses": 120,
+      "draws": 0,
+      "timeouts": 0,
+      "win_rate": 0.0,
+      "mean_return": -25.625,
+      "mean_ticks": 77.53333333333333,
+      "mean_base_hp_swing": -100,
+      "terrain_collisions": 0
+    },
+    "maps": {
+      "Canyon": {
+        "n_games": 40,
+        "wins": 0,
+        "losses": 40,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -25.5625,
+        "mean_ticks": 74.775,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "Plains": {
+        "n_games": 40,
+        "wins": 0,
+        "losses": 40,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -25.625,
+        "mean_ticks": 83.65,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "Mountains": {
+        "n_games": 40,
+        "wins": 0,
+        "losses": 40,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -25.6875,
+        "mean_ticks": 74.175,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "sides": {
+      "A": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -25.608333333333334,
+        "mean_ticks": 77.3,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      },
+      "B": {
+        "n_games": 60,
+        "wins": 0,
+        "losses": 60,
+        "draws": 0,
+        "timeouts": 0,
+        "win_rate": 0.0,
+        "mean_return": -25.641666666666666,
+        "mean_ticks": 77.76666666666667,
+        "mean_base_hp_swing": -100,
+        "terrain_collisions": 0
+      }
+    },
+    "sha256": "15a93bbaba7cb1907012f4b597137e4be85bc06ad4d6adf18aa661b9812cf9db"
+  }
+}

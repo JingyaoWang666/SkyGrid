@@ -1,0 +1,204 @@
+{
+  "scope": "Task 2 IPPO implementation and short training check only",
+  "run": {
+    "contract": {
+      "algorithm": "ippo",
+      "model_version": 1,
+      "policy_version": 1,
+      "environment_version": 2,
+      "encoding_version": 2,
+      "reward_version": 1,
+      "feature_count": 639,
+      "action_sizes": [
+        5,
+        25,
+        6
+      ]
+    },
+    "config": {
+      "seed": 42,
+      "hidden_size": 128,
+      "episodes_per_update": 6,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "maps": [
+        "Canyon",
+        "Plains",
+        "Mountains"
+      ],
+      "opponents": [
+        "rule"
+      ],
+      "threads": 1,
+      "ppo": {
+        "learning_rate": 0.0003,
+        "clip_ratio": 0.2,
+        "value_coef": 0.5,
+        "entropy_coef": 0.01,
+        "max_grad_norm": 0.5,
+        "epochs": 4,
+        "minibatch_size": 256,
+        "target_kl": 0.03
+      }
+    },
+    "device": "cpu",
+    "target_updates": 4,
+    "eval_pairs": 3,
+    "eval_every": 2,
+    "save_every": 2,
+    "resume": null,
+    "start": {
+      "update": 0,
+      "episodes": 0,
+      "ticks": 0,
+      "samples": 0,
+      "optimizer_steps": 0
+    },
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "torch": "2.10.0+cpu",
+    "env_sha256": "d8878d5bf13537d264b93d7ec83b73c1d3fef423e45a8819f56bab71990c3557",
+    "source_sha256": {
+      "train_ppo.py": "27edb3e54422c6da18be28f581f6b3bbc77d816411184981a7ebbd7b4ac4075d",
+      "skygrid_env.py": "353907ecaeb795d701c3eea31b82f750f39aadd159b2d0faf998bdd91d99954f",
+      "__init__.py": "3f9ef094fa62c5f2917821122d8bd1bf4769e83acba5e7660782fed24670a4d6",
+      "checkpoint.py": "b98b224973911fbf987a03c4a53153b62b8062b01a492fc74ca3496687868de1",
+      "evaluate.py": "dd00089423826bf9b1bb7e43faf8f3f4c393c74e2cd25157059344111fbc7a91",
+      "model.py": "9397e1eb9a8be8dc9dab3515b3412728835e076daed1c5aec6237b83d2d3a58c",
+      "optimizer.py": "27eee9d72d9e9eb6dbe1913a030788a3fb9120f671227a4ab740a4b3f5516b03",
+      "rollout.py": "388e5f3c52586f6ae22dcfa8e05a3accf8de8852535bb84672b38a9c2f1c1a33"
+    },
+    "train_seeds": [
+      0,
+      899
+    ],
+    "validation_seeds": [
+      900,
+      999
+    ]
+  },
+  "progress": {
+    "update": 4,
+    "episodes": 24,
+    "ticks": 2184,
+    "samples": 9849,
+    "optimizer_steps": 160,
+    "elapsed_seconds": 5.219
+  },
+  "checks": {
+    "matched_full_and_resumed_checkpoint": true,
+    "matched_training_logs_without_time": true,
+    "matched_reloaded_validation": true,
+    "matched_resumed_validation": true,
+    "restored_after_update": 2,
+    "parameter_delta_l2": {
+      "actor": 1.0109046980788265,
+      "critic": 3.5923764992111287
+    },
+    "terrain_collisions": 0
+  },
+  "latest_pt_sha256": "15a93bbaba7cb1907012f4b597137e4be85bc06ad4d6adf18aa661b9812cf9db",
+  "updates": [
+    {
+      "update": 1,
+      "episodes": 6,
+      "ticks": 524,
+      "samples": 2493,
+      "optimizer_steps": 40,
+      "mean_return": -25.416666666666668,
+      "ppo": {
+        "policy_loss": -0.005010474989425303,
+        "value_loss": 18.43951910181883,
+        "entropy": 2.1874578629351027,
+        "approx_kl": 0.001210578071282343,
+        "clip_fraction": 0.003509827504906545,
+        "grad_norm": 3.1027813136577604,
+        "optimizer_steps": 40.0,
+        "samples_processed": 9972.0,
+        "early_stop": 0.0,
+        "explained_variance": 0.00926044031181017
+      }
+    },
+    {
+      "update": 2,
+      "episodes": 12,
+      "ticks": 1261,
+      "samples": 5909,
+      "optimizer_steps": 96,
+      "mean_return": -22.875,
+      "ppo": {
+        "policy_loss": -0.00790922459982667,
+        "value_loss": 8.967513224140543,
+        "entropy": 2.584267134688777,
+        "approx_kl": 0.004407975970234081,
+        "clip_fraction": 0.04486241217580487,
+        "grad_norm": 1.450581285570349,
+        "optimizer_steps": 56.0,
+        "samples_processed": 13664.0,
+        "early_stop": 0.0,
+        "explained_variance": 0.00770321945604624
+      }
+    },
+    {
+      "update": 3,
+      "episodes": 18,
+      "ticks": 1676,
+      "samples": 7666,
+      "optimizer_steps": 124,
+      "mean_return": -25.958333333333332,
+      "ppo": {
+        "policy_loss": -0.004149947558753892,
+        "value_loss": 12.132182944682626,
+        "entropy": 2.5297490316626017,
+        "approx_kl": 0.0009004151896268411,
+        "clip_fraction": 0.0008537279700093908,
+        "grad_norm": 1.9545839982373374,
+        "optimizer_steps": 28.0,
+        "samples_processed": 7028.0,
+        "early_stop": 0.0,
+        "explained_variance": 0.10741649359125927
+      }
+    },
+    {
+      "update": 4,
+      "episodes": 24,
+      "ticks": 2184,
+      "samples": 9849,
+      "optimizer_steps": 160,
+      "mean_return": -24.541666666666668,
+      "ppo": {
+        "policy_loss": -0.002824733228317325,
+        "value_loss": 14.876865301228312,
+        "entropy": 2.4502240362049403,
+        "approx_kl": 0.0007649451564230739,
+        "clip_fraction": 0.00022904260192395785,
+        "grad_norm": 3.5025310781266956,
+        "optimizer_steps": 36.0,
+        "samples_processed": 8732.0,
+        "early_stop": 0.0,
+        "explained_variance": 0.15455853779636153
+      }
+    }
+  ],
+  "validation": [
+    {
+      "update": 2,
+      "n_games": 6,
+      "wins": 0,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "win_rate": 0.0,
+      "mean_return": -26.166666666666668
+    },
+    {
+      "update": 4,
+      "n_games": 6,
+      "wins": 0,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "win_rate": 0.0,
+      "mean_return": -26.416666666666668
+    }
+  ]
+}
