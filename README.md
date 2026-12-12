@@ -21,9 +21,9 @@ SkyGrid 是一个 C++17 课程项目。两个阵营各守一座基地，三种�
 
 游戏内置 **IPPO 和 MAPPO** 两个训练好的模型，启动游戏就能选用，无需安装 Python 或重新训练。图形界面、命令行仿真、局域网对战和训练环境共用同一套 C++ 游戏规则。
 
-![峡谷地图第 60 步，A 方使用 IPPO，B 方使用 MAPPO](docs/screenshots/ippo-mappo-match.jpg)
+[![峡谷地图第 60 步，A 方使用 IPPO，B 方使用 MAPPO](docs/screenshots/ippo-mappo-seed45-match.png)](docs/screenshots/ippo-mappo-seed45-match.png)
 
-*峡谷实机对局，种子 43。第 60 步时 A 方由 IPPO 控制，B 方由 MAPPO 控制。[查看第 141 步的终局](docs/screenshots/ippo-mappo-result.jpg)*
+*峡谷实机对局，种子 45。第 60 步时，A 方 IPPO 和 B 方 MAPPO 的基地分别剩余 84 和 72 HP。[查看第 122 步 A 方获胜的终局](docs/screenshots/ippo-mappo-seed45-result.png)*
 
 ## 策略对比
 
@@ -62,7 +62,7 @@ SkyGrid 是一个 C++17 课程项目。两个阵营各守一座基地，三种�
 
 | 对局界面 | 双模型对局终局 |
 | --- | --- |
-| ![SkyGrid 对局界面](docs/screenshots/arena.png) | ![峡谷第 141 步，B 方 MAPPO 在这一局获胜](docs/screenshots/ippo-mappo-result.jpg) |
+| ![SkyGrid 对局界面](docs/screenshots/arena.png) | [![峡谷第 122 步，A 方 IPPO 获胜，基地剩余 72 HP](docs/screenshots/ippo-mappo-seed45-result.png)](docs/screenshots/ippo-mappo-seed45-result.png) |
 
 ## 快速开始
 
