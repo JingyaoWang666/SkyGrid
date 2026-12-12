@@ -42,7 +42,7 @@ SkyGrid 是一个 C++17 课程项目：两个阵营各守一座基地，三种�
 
 - **单一规则实现**：单机、联机和 RL 训练都调用同一个 `World::resolveTick`，不存在「训练环境和实机不一致」的问题。
 - **可接管，也可放手**：单击棋子即接管，方向键下指令；再次点击或按 Esc 交还 AI，AI 从下一 Tick 继续。
-- **策略可插拔**：`IPolicy` 是固定契约（观测 → 动作），内置 Rule、Random 与 Collaborative，模型适配器按同一接口注册即可接入。
+- **策略可插拔**。Rule、Random、Collaborative、IPPO 和 MAPPO 通过同一 `IPolicy` 接口接收观测并返回动作。两个神经网络的执行参数已嵌入游戏。
 - **队级协同指挥**：Collaborative 策略支持「全面进攻 / 基地防守 / 蜂群进攻 / 区域集结 / 原地待命」。鼠标和 Windows 中文语音共用 `submitTeamDirective`。
 - **内置局域网对战**：房主进程内开 TCP 服务端并推进仿真，加入方只发指令、收快照，无需独立服务器。
 - **无图形可运行**：`SKYGRID_GUI=OFF` 即可在没有显卡/窗口的环境里跑仿真、跑 CTest、跑 RL 采样。
@@ -106,7 +106,8 @@ cmake --build build-gui -j
 | `skygrid_cli` | 可执行文件 | 无图形仿真，参数是随机种子，每 50 Tick 打印一次棋盘 |
 | `skygrid_env` | 可执行文件 | RL 采样进程，逐行 JSON 协议 |
 | `skygrid_train` | 可执行文件 | 固定种子基线评估，输出 CSV |
-| `skygrid_tests` / `skygrid_network_tests` / `skygrid_training_tests` | 可执行文件 | 三个 CTest 用例 |
+| `skygrid_neural_tests` / `skygrid_actor_probe` | 可执行文件 | 原生策略测试 / 对照 PyTorch 的测试程序（后者按依赖构建） |
+| `skygrid_tests` / `skygrid_network_tests` / `skygrid_training_tests` | 可执行文件 | C++ 核心、联机和训练测试 |
 | `skygrid_core` / `skygrid_gui` / `skygrid_network` / `skygrid_policies` / `skygrid_training` / `skygrid_simulation_api` | 静态库 | 供上述可执行文件与外部测试注入 |
 
 ## 操作说明
@@ -145,11 +146,11 @@ cmake --build build-gui -j
 | `W` `A` `S` `D` / 拖动鼠标中键 | 阅读模式下平移画面 |
 | `M` | 返回启动菜单 |
 
-右侧面板可以单独切换 A、B 两方的自动策略（Rule / Random / Collaborative），切换在下一 Tick 生效，重开时保留所选策略。
+右侧面板的 A、B 按钮可独立循环切换 **Rule → Random → 人机协同指挥（Collaborative）→ IPPO → MAPPO**。选择从下一 Tick 生效。两边初始均为 Rule。若想从开局就观看双模型对战，先点击暂停，A 方点 3 次、B 方点 4 次，再点击 `New seed` 重开。新对局保留所选策略并自动运行。详见 [实机截图与模型接入验收](docs/双模型游戏接入验收.md)。
 
 ## 人机协同指挥
 
-把某一方的策略切到 **人机协同指挥**（策略 ID `collaborative`）后，该方进入队级指挥模式：单击棋子只查看状态、不再接管，棋盘下方会出现该方的指令面板，由同一个策略实例统一调度全队。另一方仍可独立使用 Rule、Random 或手动接管。
+把某一方的策略切到 **人机协同指挥**（策略 ID `collaborative`）后，该方进入队级指挥模式。单击棋子只查看状态，棋盘下方会出现该方的指令面板，由同一个策略实例统一调度全队。另一方仍可独立使用 Rule、Random、IPPO、MAPPO 或手动接管。
 
 | 指令 | 行为 | 需要补充的选择 |
 | --- | --- | --- |
@@ -187,7 +188,7 @@ cmake --build build-gui -j
 
 ### 棋盘与基地
 
-棋盘 24 × 14，A 方基地在 (0, 7)，B 方基地在 (23, 7)，双方基地初始 HP 均为 **100**。障碍格会阻挡移动和激光，视野仍按距离计算。开局每方各 3 枚棋子（三种类型各一），此后每 12 Tick 双方各补充 1 枚同类型棋子，每方上限 16 枚。
+棋盘 24 × 14，A 方基地在 (0, 7)，B 方基地在 (23, 7)，双方基地初始 HP 均为 **100**。障碍格会阻挡移动和激光，视野仍按距离计算。开局每方各 3 枚棋子（三种类型各一），此后每 6 Tick 双方各尝试补充 1 枚同类型棋子，每方上限 20 枚。
 
 | 地图 | 障碍格 | 布局 |
 | --- | ---: | --- |
@@ -220,7 +221,7 @@ cmake --build build-gui -j
 1. 双方启动同一版本的游戏，连在同一个 Wi-Fi 或局域网。
 2. 房主选择 **Host match** 并点击地图卡片，再点 **Copy address** 把房间地址（形如 `192.168.1.20:47624`）发给对方。
 3. 加入方选择 **Join match**，地址框自动获得焦点：直接键入数字即可（输入法停在中文状态也能录入），也可按 `Ctrl+V` 或点 **Paste** 粘贴，按 `Enter` 或点 **Connect**。
-4. 连接成功后自动开局。房主控制 A 方，加入方控制 B 方。双方各自可在右侧循环选择 Rule、Random 或人机协同指挥。
+4. 连接成功后自动开局。房主控制 A 方，加入方控制 B 方。双方各自在右侧循环选择己方策略。策略列表以房主提供的版本为准。新版包含 Rule、Random、人机协同指挥、IPPO 和 MAPPO。
 5. 对局中按 `M` 或点 **Back to menu** 返回；任一端退出，本局结束。
 
 补充说明：
@@ -252,24 +253,31 @@ ctest --test-dir build-cli -C Release --output-on-failure
 ./build-cli/skygrid_cli 42                    # Linux/macOS 单配置生成器
 ```
 
-三个 CTest 用例：
+CTest 测试范围
 
 | 用例 | 覆盖内容 |
 | --- | --- |
 | `core_tests` | 边界与障碍、工厂初始化、消息总线隔离与过期、指令校验、双阵营同时操作、20 个随机种子的全局不变量、终局停止与可复现性 |
 | `network_tests` | TCP 回环：连接、握手、状态同步、分队策略切换、速度同步、远端指令及确认、断线 |
-| `training_tests` | 决策帧稳定性、观测字段、动作掩码、奖励计算、终止与截断语义；协同策略的五种指令、目标失效重选、区域校验，以及全面进攻与 Rule 的逐 Tick 一致性 |
+| `training_tests` | 三张地图双阵营决策帧与游戏规则对照、动态棋子、动作掩码、奖励和终局，以及协同策略的五种指令 |
+| `training_client_tests` | Python 进程协议、满员采样、B 方镜像、局部与全局输入隔离、异常恢复和超时 |
+| `training_replay` | 两个独立环境按同一动作序列逐步比对 A、B 方对局 |
+| `ippo_tests` | 共享参数策略、条件掩码、动态轨迹、PPO 更新、真实对局、模型加载及续训 |
+| `mappo_tests` | 集中式价值网络、局部执行、全局状态与动作样本对齐、模型契约和断点恢复 |
+| `neural_policy_tests` | 纯 C++ 双模型选择、切换、重置、镜像、动作合法性、跨地图回放及完整对局 |
+| `actor_exports` / `actor_parity` | 校验导出文件与正式模型一致，逐项核对 C++ 和 Python 特征、掩码、网络输出与动作 |
+| `benchmark_tests` / `training_history_tests` | Python 3.10+ 标准库复算逐局回报、配对胜率和十组训练记录，检查不完整或错误的数据 |
 
-加 `-DSKYGRID_NETWORK=OFF` 可只构建单机与核心测试。
+加 `-DSKYGRID_NETWORK=OFF` 可关闭联机模块和联机测试。客户端与回放测试需要 Python 3.8 及以上。CMake 选用的 Python 为 3.10 及以上且已安装 PyTorch 时，还会注册 `ippo_tests`、`mappo_tests`、`actor_exports` 和 `actor_parity`。
 
 `examples/seed42.txt` 是早期规则、旧格式（每行带 `|` 边框）的 CLI 输出样例，保留用于对比，**与当前版本输出不一致是正常的**。
 
 ## 强化学习接口
 
-`training/` 提供「每枚棋子一份局部观测、全队共享一份奖励」的 Environment V1：C++ 侧可以直接链接 `skygrid_training` 并调用 `environment.hpp`；Python 侧通过 `skygrid_env` 进程逐行 JSON 交互。
+`training/` 提供 Environment V2。每枚棋子有 639 维局部特征和三个动作掩码，全队共享一份奖励。可按需启用 663 维全局状态，供 MAPPO 的集中式价值网络训练。C++ 可链接 `skygrid_training` 并调用 `environment.hpp`，Python 通过 `skygrid_env` 进程逐行 JSON 交互。升级环境后需重新构建该进程。
 
 ```python
-from skygrid_env import SkyGridEnv
+from training.skygrid_env import SkyGridEnv
 
 with SkyGridEnv("./build-rl/Release/skygrid_env.exe") as env:
     observations, info = env.reset(seed=42, side="A", opponent="rule")
@@ -282,13 +290,22 @@ with SkyGridEnv("./build-rl/Release/skygrid_env.exe") as env:
 
 观测编码、动作语义、奖励系数、固定种子评估流程和「模型接回 GUI」的步骤见 **[training/HANDOFF.md](training/HANDOFF.md)**。
 
-无图形训练与基线评估：
+共享参数 IPPO 使用每枚棋子的局部输入，按动作掩码采样，支持断点续训和验证。训练入口为 `python -m training.train_ppo`，需要先安装 [训练依赖](training/requirements.txt)。配置、复现实验和验证结果见 [IPPO 训练与验收](docs/IPPO训练与验收.md)。`skygrid_train` 可按 ID 选择已注册的模型。图形版和无图形版均使用 [嵌入式 Actor](assets/models/manifest.json)，游戏运行时无需 Python。
+
+正式训练的 [IPPO 权重](training/results/ippo-v1/ippo.pt) 可由 `training.ippo.checkpoint.load_policy` 加载。五组调参、训练曲线、分地图与分阵营的独立验证结果见 [IPPO 正式训练与验证](docs/IPPO正式训练与验证.md)。
+
+MAPPO 采用集中式训练、分散式执行。使用 `python -m training.train_ppo --algorithm mappo` 训练，集中式 Critic 额外读取当前决策帧的 663 维全局状态。验证时 Actor 独立运行。可使用同一个加载函数读取 [MAPPO 权重](training/results/mappo-v1/mappo.pt)，再调用 `choose_actions`。详见 [MAPPO 训练与验证](docs/MAPPO训练与验证.md)。
+
+[策略对比实验](docs/策略对比实验.md) 使用 1000–1019 号种子，每图换边 40 局。三图合计，IPPO 和 MAPPO 对 Rule 分别获得 95 胜和 71 胜。直接交手 IPPO 取得 97 胜、20 负、3 平。详见 [逐局 CSV](training/results/benchmark-v1/games.csv) 和 [分地图统计](training/results/benchmark-v1/by_map.csv)。
+
+无图形训练与基线评估
 
 ```powershell
 cmake -S . -B build-rl -DSKYGRID_GUI=OFF -DSKYGRID_NETWORK=OFF
 cmake --build build-rl --config Release
 python training/smoke.py ./build-rl/Release/skygrid_env.exe
 .\build-rl\Release\skygrid_train.exe rule rule > rule-vs-rule.csv
+python -B -m training.compare_policies --benchmark build-rl/Release/skygrid_benchmark.exe --output build-rl/check-results --reference training/results/benchmark-v1
 ```
 
 ## 项目结构
@@ -326,12 +343,23 @@ SkyGrid_v1/
 │   ├── online_protocol.*        # 消息编码与解码
 │   ├── online_transport.*       # 非阻塞 TCP 收发、本地地址枚举
 │   ├── cli.cpp                  # 无图形入口
-│   └── policies/                # 内置策略实现与注册（Rule / Random / Collaborative）
+│   └── policies/                # 五种策略的实现与注册，含 C++ 编码和网络推理
 ├── training/                    # 无图形训练环境（C++ + Python）
 │   ├── environment.hpp/.cpp     # Environment、RewardConfig
 │   ├── main.cpp                 # 固定种子基线评估，输出 CSV
+│   ├── benchmark.cpp            # 三图换边对战和游戏仿真复核
+│   ├── compare_policies.py       # 对比策略、复算奖励和按种子配对
+│   ├── training_history.py       # 汇总十组训练、验证和耗时日志
 │   ├── protocol.cpp             # skygrid_env 逐行 JSON 协议
 │   ├── skygrid_env.py           # Python 客户端与特征编码
+│   ├── train_ppo.py             # 训练、续训和独立验证入口
+│   ├── export_actors.py         # 将选定的 IPPO / MAPPO 权重导出至 assets/models
+│   ├── validate_ppo.py          # 两种算法的配对筛选与独立验证
+│   ├── validate_ippo.py         # 兼容任务三的命令
+│   ├── check_ctde.py            # 检查局部执行和带全局状态的训练路径
+│   ├── results/                 # 正式模型、训练曲线与评估明细
+│   ├── ippo/                    # IPPO 与 MAPPO 共用的网络、采样、更新和检查点
+│   ├── requirements.txt         # PyTorch 和 NumPy
 │   ├── smoke.py                 # 冒烟测试
 │   └── HANDOFF.md               # RL 交接说明
 ├── tests/                       # CTest 用例（核心 / 网络 / 训练）
@@ -356,7 +384,7 @@ SkyGrid_v1/
 | `IOnlineMatch` | `online_match.hpp` | 房间状态轮询、本地阵营、TCP 生命周期 |
 | `IPolicy` | `policy.hpp` | 观测 → 动作的固定策略契约（V1，不随实现改变）；协同策略同样只实现 `decide()` |
 
-协同策略没有改变这条分层：`World` 仍只持有 `std::unique_ptr<IPolicy>`，在 `resolveTick` 中对每枚棋子调用一次 `decide()`；`CollaborativePolicy` 只是 `IPolicy` 的一个具体实现。`WorldSimulation` 额外保存一个指向该策略的非拥有指针（所有权仍在 `World`），把 `submitTeamDirective` / `teamCommandStatus` 转发给它的 `submit` / `status`，并在 `World::step()` 前用本 Tick 快照调用 `prepare()` 计算全队目标，在结算后调用 `refreshTarget()` 处理目标阵亡。切回 Rule / Random 时指针置空并恢复单击接管；切到协同策略时释放该方的手动控制，避免两个指令源同时操作同一批棋子。
+`World` 持有 `std::unique_ptr<IPolicy>`，在 `resolveTick` 中调用策略的 `decide()`。当一方使用 `CollaborativePolicy` 时，`WorldSimulation` 额外保存一个指向该策略的非拥有指针，把 `submitTeamDirective` / `teamCommandStatus` 转发给它的 `submit` / `status`，并在 `World::step()` 前用本 Tick 快照调用 `prepare()` 计算全队目标，在结算后调用 `refreshTarget()` 处理目标阵亡。切回 Rule、Random、IPPO 或 MAPPO 时指针置空并恢复单击接管。切到协同策略时释放该方的手动控制。
 
 一次 Tick 的结算顺序固定为：Tick 自增并按周期补充棋子 →（协同策略用该快照计算全队目标）→ 收集双方动作（AI 决策或被接管的玩家指令）→ 第一步移动与冲撞 → 第二步移动与冲撞（仅 Ram）→ 投弹 → 激光 → 广播 → 判定胜负。GUI、CLI 和训练环境共用这一顺序。
 
@@ -429,4 +457,4 @@ raylib 以源码形式随仓库放在 `third_party/raylib-5.5/`，其许可文�
 
 ---
 
-性能与规模说明：单局最多 32 枚棋子、1200 Tick，移动冲突检测与视野统计为 O(N²)，在这个规模下不需要空间索引；仿真与 GUI 都在单线程内串行执行。
+单局最多 40 枚棋子、1200 Tick，移动冲突检测与视野统计为 O(N²)。本地仿真与 GUI 在同一线程内串行执行。
