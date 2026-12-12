@@ -4,7 +4,7 @@
 
 <p><b>24 × 14 棋盘上的双阵营多智能体对抗游戏</b></p>
 
-<p>C++17 · raylib 5.5 · CMake —— 单机对 AI、局域网双人对战、无图形仿真、强化学习接口</p>
+<p>单机对战 · 局域网联机 · 人机协同指挥 · IPPO 与 MAPPO 多智能体强化学习</p>
 
 <p>
 <a href="https://isocpp.org/"><img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C"></a>
@@ -15,46 +15,54 @@
 
 </div>
 
-![SkyGrid 对局界面](docs/screenshots/arena.png)
+**[运行游戏](#快速开始) · [观看双模型对战](#观看双模型对战) · [查看战绩](#策略对比) · [复现实验](#复现策略对比) · [训练模型](#训练与验证)**
 
-SkyGrid 是一个 C++17 课程项目：两个阵营各守一座基地，三种虚构无人机在 24 × 14 的棋盘上按回合自动行动。玩家可以随时接管己方一枚棋子、亲手下达移动与攻击指令，也可以让 AI 继续代打。所有单位名称、数值和战斗效果均为虚构的棋盘游戏规则，与现实装备无关。
+SkyGrid 是一个 C++17 课程项目。两个阵营各守一座基地，三种虚构无人机在棋盘上按回合行动。你可以接管单枚棋子、指挥整支队伍，也可以把两边交给不同的 AI，观察它们在峡谷、平原和山地上的表现。所有单位和战斗效果均为虚构的棋盘游戏规则。
 
-项目按「仿真核心 / 图形界面 / 网络 / 训练环境」四层解耦：规则只在 `World` 里实现一份，GUI、CLI、TCP 对战和 RL 采样共用同一套结算逻辑。
+游戏内置 **IPPO 和 MAPPO** 两个训练好的模型，启动游戏就能选用，无需安装 Python 或重新训练。图形界面、命令行仿真、局域网对战和训练环境共用同一套 C++ 游戏规则。
+
+![峡谷地图第 60 步，A 方使用 IPPO，B 方使用 MAPPO](docs/screenshots/ippo-mappo-match.jpg)
+
+*峡谷实机对局，种子 43。第 60 步时 A 方由 IPPO 控制，B 方由 MAPPO 控制。[查看第 141 步的终局](docs/screenshots/ippo-mappo-result.jpg)*
+
+## 策略对比
+
+两种模型直接交手 120 局，**IPPO 赢了 97 局**。面对规则策略 Rule，两种模型在不同地图上各有表现。MAPPO 在平原 40 局全胜，比 IPPO 多赢 3 局。到了山地，IPPO 赢了 24 局，MAPPO 只赢了 2 局。
+
+| 对战组合 | 峡谷胜局 | 平原胜局 | 山地胜局 | 合计胜 / 负 / 平 | 胜率 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| IPPO 对 Rule | 34/40 | 37/40 | 24/40 | 95 / 25 / 0 | **79.17%** |
+| MAPPO 对 Rule | 29/40 | 40/40 | 2/40 | 71 / 48 / 1 | **59.17%** |
+| IPPO 对 MAPPO | 31/40 | 34/40 | 32/40 | 97 / 20 / 3 | **80.83%** |
+
+表中统计左侧策略的战绩。每张地图使用 20 个未参与训练或选模的种子（1000–1019），每个种子交换阵营各打一局。胜率按全部 120 局计算，超时计平。结果仅代表这两份模型在三张已知地图上的表现。
+
+[实验报告](docs/策略对比实验.md) · [逐局记录](training/results/benchmark-v1/games.csv) · [分地图统计](training/results/benchmark-v1/by_map.csv) · [Excel 工作簿](outputs/01a26a3a-6a98-7e61-a5c3-fec0a8b7d822/SkyGrid-任务六.xlsx)
 
 ## 目录
 
-- [特性](#特性)
-- [界面预览](#界面预览)
-- [快速开始](#快速开始)
-- [操作说明](#操作说明)
-- [人机协同指挥](#人机协同指挥)
-- [游戏规则](#游戏规则)
-- [局域网双人对战](#局域网双人对战)
-- [无图形仿真与测试](#无图形仿真与测试)
-- [强化学习接口](#强化学习接口)
-- [项目结构](#项目结构)
-- [架构说明](#架构说明)
-- [常见问题](#常见问题)
-- [文档索引](#文档索引)
-- [第三方依赖与许可](#第三方依赖与许可)
+- **游戏**　[特性](#特性) · [界面预览](#界面预览) · [快速开始](#快速开始) · [操作说明](#操作说明) · [人机协同指挥](#人机协同指挥) · [游戏规则](#游戏规则) · [局域网双人对战](#局域网双人对战)
+- **实验**　[策略对比](#策略对比) · [训练曲线](#训练曲线) · [无图形仿真与测试](#无图形仿真与测试) · [强化学习接口](#强化学习接口) · [复现策略对比](#复现策略对比) · [训练与验证](#训练与验证)
+- **开发**　[项目结构](#项目结构) · [架构说明](#架构说明) · [常见问题](#常见问题) · [文档索引](#文档索引) · [第三方依赖与许可](#第三方依赖与许可)
 
 ## 特性
 
-- **单一规则实现**：单机、联机和 RL 训练都调用同一个 `World::resolveTick`，不存在「训练环境和实机不一致」的问题。
-- **可接管，也可放手**：单击棋子即接管，方向键下指令；再次点击或按 Esc 交还 AI，AI 从下一 Tick 继续。
-- **策略可插拔**。Rule、Random、Collaborative、IPPO 和 MAPPO 通过同一 `IPolicy` 接口接收观测并返回动作。两个神经网络的执行参数已嵌入游戏。
-- **队级协同指挥**：Collaborative 策略支持「全面进攻 / 基地防守 / 蜂群进攻 / 区域集结 / 原地待命」。鼠标和 Windows 中文语音共用 `submitTeamDirective`。
-- **内置局域网对战**：房主进程内开 TCP 服务端并推进仿真，加入方只发指令、收快照，无需独立服务器。
-- **无图形可运行**：`SKYGRID_GUI=OFF` 即可在没有显卡/窗口的环境里跑仿真、跑 CTest、跑 RL 采样。
-- **结果可复现**：相同种子 + 相同指令序列，在同一工具链下得到相同棋局。
+- **手动接管**　单击己方棋子，用方向键下达指令。再次点击或按 `Esc`，AI 从下一 Tick 继续控制。
+- **队级协同指挥**　用鼠标或 Windows 中文语音下达全面进攻、基地防守、蜂群进攻、区域集结或原地待命指令。
+- **局域网双人对战**　房主运行内置的 TCP 服务端并推进仿真，加入方发送指令、接收快照，无需独立服务器。
+- **五种可切换策略**　Rule、Random、Collaborative、IPPO 和 MAPPO 通过同一 `IPolicy` 接口接收观测并返回动作。
+- **共享仿真核心**　单机、联机和训练都调用 `World::resolveTick`。使用相同工具链、种子和指令序列可以复现棋局。
+- **无图形运行**　设置 `SKYGRID_GUI=OFF` 即可在不打开窗口的情况下运行仿真、CTest 和强化学习采样。
 
 ## 界面预览
-
-启动、开房、加入房间三个界面（对局界面见本文顶部）：
 
 | 启动菜单 | Host match | Join match |
 | --- | --- | --- |
 | ![启动菜单](docs/screenshots/start-menu.png) | ![开房](docs/screenshots/host-room.png) | ![加入房间](docs/screenshots/join-room.png) |
+
+| 对局界面 | 双模型对局终局 |
+| --- | --- |
+| ![SkyGrid 对局界面](docs/screenshots/arena.png) | ![峡谷第 141 步，B 方 MAPPO 在这一局获胜](docs/screenshots/ippo-mappo-result.jpg) |
 
 ## 快速开始
 
@@ -65,9 +73,10 @@ SkyGrid 是一个 C++17 课程项目：两个阵营各守一座基地，三种�
 | CMake | ≥ 3.20 | 唯一的构建系统 |
 | C++ 编译器 | 支持 C++17 | Windows 用 Visual Studio 2022（「使用 C++ 的桌面开发」工作负载），Linux/macOS 用 GCC 9+ / Clang 10+ |
 | raylib | 5.5 | **已随仓库附带** `third_party/raylib-5.5`，无需联网安装；缺失时 CMake 会自动下载同版本 |
-| Python | ≥ 3.8 | 可选，只有 RL 采样客户端需要，且仅用标准库 |
+| Python 标准库 | 采样 ≥ 3.8，策略对比 ≥ 3.10 | 可选。运行游戏和内置模型不需要 Python |
+| Python 训练环境 | Python ≥ 3.10，实测 3.12.10 | 训练、导出和跨语言验证使用 [PyTorch 2.10.0 和 NumPy 2.2.6](training/requirements.txt)，CPU 即可 |
 
-> 以下命令都在 `SkyGrid_v1/` 目录下执行。
+在仓库根目录（含 `CMakeLists.txt` 的 `SkyGrid/`）执行下列命令。Windows 用户可打开 Visual Studio 2022 的 Developer PowerShell，先用 `cmake --version` 确认能找到 CMake。只想复现实验可直接跳到[构建训练环境](#构建训练环境)。
 
 ### Windows（PowerShell）
 
@@ -105,7 +114,8 @@ cmake --build build-gui -j
 | `skygrid` | 可执行文件 | 图形版游戏（唯一的 GUI 入口） |
 | `skygrid_cli` | 可执行文件 | 无图形仿真，参数是随机种子，每 50 Tick 打印一次棋盘 |
 | `skygrid_env` | 可执行文件 | RL 采样进程，逐行 JSON 协议 |
-| `skygrid_train` | 可执行文件 | 固定种子基线评估，输出 CSV |
+| `skygrid_train` | 可执行文件 | 在峡谷换边评估一组策略，输出逐局 CSV |
+| `skygrid_benchmark` | 可执行文件 | 在三张地图运行策略对比，支持逐步核对游戏仿真 |
 | `skygrid_neural_tests` / `skygrid_actor_probe` | 可执行文件 | 原生策略测试 / 对照 PyTorch 的测试程序（后者按依赖构建） |
 | `skygrid_tests` / `skygrid_network_tests` / `skygrid_training_tests` | 可执行文件 | C++ 核心、联机和训练测试 |
 | `skygrid_core` / `skygrid_gui` / `skygrid_network` / `skygrid_policies` / `skygrid_training` / `skygrid_simulation_api` | 静态库 | 供上述可执行文件与外部测试注入 |
@@ -146,7 +156,13 @@ cmake --build build-gui -j
 | `W` `A` `S` `D` / 拖动鼠标中键 | 阅读模式下平移画面 |
 | `M` | 返回启动菜单 |
 
-右侧面板的 A、B 按钮可独立循环切换 **Rule → Random → 人机协同指挥（Collaborative）→ IPPO → MAPPO**。选择从下一 Tick 生效。两边初始均为 Rule。若想从开局就观看双模型对战，先点击暂停，A 方点 3 次、B 方点 4 次，再点击 `New seed` 重开。新对局保留所选策略并自动运行。详见 [实机截图与模型接入验收](docs/双模型游戏接入验收.md)。
+### 观看双模型对战
+
+1. 选择 **Single player**，选一张地图，点击右侧的 **Pause**。
+2. 两方初始策略都是 Rule。点 A 方策略按钮 3 次，点 B 方按钮 4 次，确认显示 **A IPPO** 和 **B MAPPO**。
+3. 点击 **New seed** 或按 `R`，两种模型会从新一局的第一步开始对战。暂停后点 **Step** 可逐步查看。
+
+策略按钮按 **Rule → Random → 人机协同指挥（Collaborative）→ IPPO → MAPPO** 循环。中途切换从下一 Tick 生效，重开会保留选择。详见[双模型游戏接入验收](docs/双模型游戏接入验收.md)。
 
 ## 人机协同指挥
 
@@ -274,12 +290,113 @@ CTest 测试范围
 
 ## 强化学习接口
 
-`training/` 提供 Environment V2。每枚棋子有 639 维局部特征和三个动作掩码，全队共享一份奖励。可按需启用 663 维全局状态，供 MAPPO 的集中式价值网络训练。C++ 可链接 `skygrid_training` 并调用 `environment.hpp`，Python 通过 `skygrid_env` 进程逐行 JSON 交互。升级环境后需重新构建该进程。
+两种模型都让同队棋子共享策略网络（Actor）。对局时，每枚棋子只根据自己的 639 维局部观测和三个动作掩码做决策。区别在于训练时如何估计局面价值。IPPO 的价值网络（Critic）使用局部观测，MAPPO 的 Critic 还读取同一决策帧的 663 维全局状态。游戏只加载[嵌入的 Actor](assets/models/manifest.json)。
+
+### 训练曲线
+
+下图展示两种算法最终入选的 `dense` 配置。每组训练 80 轮，每轮 6 局。点击图片可查看完整曲线。
+
+| IPPO · 选用[第 80 轮权重](training/results/ippo-v1/ippo.pt) | MAPPO · 选用[第 20 轮权重](training/results/mappo-v1/mappo.pt) |
+| --- | --- |
+| [![IPPO 训练曲线及四次组内验证结果](training/results/ippo-curves/task3-dense.png)](training/results/ippo-curves/task3-dense.png) | [![MAPPO 训练曲线及四次组内验证结果](training/results/mappo-curves/task4-dense.png)](training/results/mappo-curves/task4-dense.png) |
+
+**为什么 MAPPO 选了第 20 轮？** 图中橙点表示每 20 轮用同一批 12 局做的验证。MAPPO 的训练回报逐渐上升，验证胜局却从 9 局依次降到 8、7、5 局。IPPO 的四次验证分别赢了 8、7、9、11 局。两组各自保留验证胜率最高的检查点，再用另外的种子做[正式对比](#策略对比)。
+
+### 构建训练环境
+
+以下示例使用 Windows x64、Visual Studio 2022 和 Python 3.12。在仓库根目录打开 PowerShell，后续命令在同一窗口执行。若已有 `.venv`，请跳过第一行，仍需运行第二行设置 `$py`。
+
+```powershell
+python -m venv .venv
+$py = (Resolve-Path .\.venv\Scripts\python.exe).Path
+```
+
+**只复现对战结果可以跳过下面的安装命令。** 如要训练模型或运行 PyTorch 相关测试，请先安装依赖，再配置 CMake。
+
+```powershell
+& $py -m pip install -r training/requirements.txt
+```
+
+构建无图形模拟器、基准程序和测试。这里使用独立的 `build-ppo/` 目录，保留已有的游戏和训练构建。
+
+```powershell
+cmake -S . -B build-ppo -G "Visual Studio 17 2022" -A x64 `
+    -DSKYGRID_GUI=OFF -DSKYGRID_NETWORK=OFF "-DPython3_EXECUTABLE=$py"
+cmake --build build-ppo --config Release --parallel 1
+ctest --test-dir build-ppo -C Release --output-on-failure
+$sim = "build-ppo/Release/skygrid_env.exe"
+& $py -B training/smoke.py $sim
+```
+
+测试数量随编译选项和 Python 依赖变化。关闭联机并安装训练依赖时有 11 组测试。最后一条命令让两个独立的环境进程回放相同动作，检查观测、奖励和终局是否一致。
+
+### 复现策略对比
+
+用仓库内置的两份模型复现[首页战绩](#策略对比)，无需重新训练。下列命令会运行三张地图的对战，在游戏仿真中逐步复核，并将生成的 7 份 CSV 与[归档数据](training/results/benchmark-v1/)逐字节比较。
+
+```powershell
+$results = "build-ppo/benchmark-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+& $py -B -m training.compare_policies `
+    --benchmark build-ppo/Release/skygrid_benchmark.exe `
+    --output $results --reference training/results/benchmark-v1
+Import-Csv "$results/summary.csv" | Format-Table candidate, opponent, protocol, wins, losses, draws
+```
+
+验证通过时会报告 200 条峡谷基准记录和 840 条回放记录。`summary.csv` 按 `candidate` 一方统计，直接交手一行以 MAPPO 为候选方，因此该行的 97 负对应首页 IPPO 的 97 胜。
+
+每次运行都需要新目录或空目录，示例用时间戳区分。不同编译器或平台可能产生数值差异。如需保留本机结果供分析，可去掉 `--reference training/results/benchmark-v1` 后重新运行整段命令。
+
+只想查看一组峡谷对战时，可直接运行 `.\build-ppo\Release\skygrid_train.exe rule rule`。将第一个 `rule` 换成 `ippo` 或 `mappo` 即可评估对应模型。
+
+### 训练与验证
+
+按[构建训练环境](#构建训练环境)的步骤安装训练依赖并编译模拟器。以下示例分别让 IPPO 和 MAPPO 训练一轮，每轮只采集一局。随后加载刚保存的 `latest.pt`，用同一个种子交换阵营各验证一局。
+
+```powershell
+$out = "training/runs/quick-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+foreach ($algo in "ippo", "mappo") {
+    & $py -B -m training.train_ppo --env $sim --algorithm $algo --updates 1 `
+        --episodes-per-update 1 --eval-pairs 0 --output "$out/$algo"
+    & $py -B -m training.train_ppo --env $sim --evaluate "$out/$algo/latest.pt" `
+        --eval-pairs 1 --output "$out/$algo-eval"
+}
+```
+
+每个算法的训练目录包含配置 `run.json`、逐轮日志 `metrics.jsonl` 和检查点 `latest.pt`。验证结果保存在对应的 `ippo-eval/evaluation.json` 或 `mappo-eval/evaluation.json`。短训只用于检查流程，游戏内置模型保持不变。
+
+<details>
+<summary>按正式实验的 dense 配置重新训练 80 轮并独立验证</summary>
+
+两种算法使用相同的训练配置和初始化种子 42。每 20 轮保存检查点，在 6 对换边对局中验证。训练结束后用各自的 `best.pt` 对 Rule 做 120 局独立验证。这里的种子为 930–989，与首页策略对比的 1000–1019 分开。
+
+```powershell
+$out = "training/runs/dense-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
+$params = @(
+    "--seed", "42", "--updates", "80", "--episodes-per-update", "6",
+    "--save-every", "20", "--eval-every", "20", "--eval-pairs", "6",
+    "--learning-rate", "0.001", "--gamma", "0.95", "--gae-lambda", "0.80",
+    "--value-coef", "0.05", "--entropy-coef", "0.003", "--progress-coef", "0.5",
+    "--minibatch-size", "512"
+)
+foreach ($algo in "ippo", "mappo") {
+    & $py -B -m training.train_ppo --env $sim --algorithm $algo @params --output "$out/$algo"
+    & $py -B -m training.train_ppo --env $sim --evaluate "$out/$algo/best.pt" `
+        --eval-start-seed 930 --eval-pairs 60 --output "$out/$algo-eval"
+}
+```
+
+这段命令只复跑入选配置。完整的五组调参、筛选规则和复现命令见 [IPPO 正式训练与验证](docs/IPPO正式训练与验证.md) 和 [MAPPO 训练与验证](docs/MAPPO训练与验证.md)。如需将新模型接入游戏，参阅[模型导出与重新构建](docs/双模型游戏接入验收.md#重新构建)。
+
+</details>
+
+### 调用采样接口
+
+环境 V2 中所有己方棋子共享一份团队奖励。C++ 可链接 `skygrid_training` 并调用 `environment.hpp`。Python 客户端通过逐行 JSON 与 `skygrid_env` 通信。完成上面的构建后，可在仓库根目录运行以下 Python 示例。
 
 ```python
 from training.skygrid_env import SkyGridEnv
 
-with SkyGridEnv("./build-rl/Release/skygrid_env.exe") as env:
+with SkyGridEnv("./build-ppo/Release/skygrid_env.exe") as env:
     observations, info = env.reset(seed=42, side="A", opponent="rule")
     for _ in range(1200):
         actions = {agent_id: (0, 0, 0) for agent_id in observations}  # 原地待命
@@ -288,34 +405,17 @@ with SkyGridEnv("./build-rl/Release/skygrid_env.exe") as env:
             break
 ```
 
-观测编码、动作语义、奖励系数、固定种子评估流程和「模型接回 GUI」的步骤见 **[training/HANDOFF.md](training/HANDOFF.md)**。
-
-共享参数 IPPO 使用每枚棋子的局部输入，按动作掩码采样，支持断点续训和验证。训练入口为 `python -m training.train_ppo`，需要先安装 [训练依赖](training/requirements.txt)。配置、复现实验和验证结果见 [IPPO 训练与验收](docs/IPPO训练与验收.md)。`skygrid_train` 可按 ID 选择已注册的模型。图形版和无图形版均使用 [嵌入式 Actor](assets/models/manifest.json)，游戏运行时无需 Python。
-
-正式训练的 [IPPO 权重](training/results/ippo-v1/ippo.pt) 可由 `training.ippo.checkpoint.load_policy` 加载。五组调参、训练曲线、分地图与分阵营的独立验证结果见 [IPPO 正式训练与验证](docs/IPPO正式训练与验证.md)。
-
-MAPPO 采用集中式训练、分散式执行。使用 `python -m training.train_ppo --algorithm mappo` 训练，集中式 Critic 额外读取当前决策帧的 663 维全局状态。验证时 Actor 独立运行。可使用同一个加载函数读取 [MAPPO 权重](training/results/mappo-v1/mappo.pt)，再调用 `choose_actions`。详见 [MAPPO 训练与验证](docs/MAPPO训练与验证.md)。
-
-[策略对比实验](docs/策略对比实验.md) 使用 1000–1019 号种子，每图换边 40 局。三图合计，IPPO 和 MAPPO 对 Rule 分别获得 95 胜和 71 胜。直接交手 IPPO 取得 97 胜、20 负、3 平。详见 [逐局 CSV](training/results/benchmark-v1/games.csv) 和 [分地图统计](training/results/benchmark-v1/by_map.csv)。
-
-无图形训练与基线评估
-
-```powershell
-cmake -S . -B build-rl -DSKYGRID_GUI=OFF -DSKYGRID_NETWORK=OFF
-cmake --build build-rl --config Release
-python training/smoke.py ./build-rl/Release/skygrid_env.exe
-.\build-rl\Release\skygrid_train.exe rule rule > rule-vs-rule.csv
-python -B -m training.compare_policies --benchmark build-rl/Release/skygrid_benchmark.exe --output build-rl/check-results --reference training/results/benchmark-v1
-```
+要在 Python 中加载正式权重，可调用 `training.ippo.checkpoint.load_policy`，再用 `choose_actions` 选择动作。观测编码、动作语义、奖励系数和续训要求见[训练交接说明](training/HANDOFF.md)。
 
 ## 项目结构
 
 ```text
-SkyGrid_v1/
+SkyGrid/
 ├── CMakeLists.txt               # 唯一构建入口：目标、选项、依赖
 ├── README.md
 ├── 设计说明书.md                # 系统分析与设计文档
 ├── .gitignore
+├── assets/models/               # 嵌入 C++ 的 IPPO、MAPPO 参数与校验清单
 ├── include/skygrid/             # 公共头文件：接口契约
 │   ├── game_types.hpp           # 棋盘尺寸、Pos、Team、Kind
 │   ├── map_catalog.hpp          # 地图定义、障碍格与目录接口
@@ -364,11 +464,14 @@ SkyGrid_v1/
 │   └── HANDOFF.md               # RL 交接说明
 ├── tests/                       # CTest 用例（核心 / 网络 / 训练）
 ├── examples/seed42.txt          # 早期 CLI 输出样例
-├── docs/screenshots/            # README 使用的截图
+├── docs/                        # 六份实验报告与 screenshots/ 实机截图
+├── outputs/                     # 策略对比 Excel 工作簿
 └── third_party/raylib-5.5/      # 随仓库附带的 raylib 5.5 源码
 ```
 
 ## 架构说明
+
+项目分为仿真核心、图形界面、网络和训练环境四层。棋局规则集中在 `World` 中，其他模块通过接口提交动作、读取快照。
 
 `gui_main.cpp` 将地图目录和创建对局的工厂回调注入 `runGui`。GUI 选出地图后，单机工厂创建 `ISimulation`，房主工厂创建 `IOnlineMatch`。两者均提供 `IPlayerSimulation`，供棋盘绘制和玩家操作共用。命令行与训练的默认地图为峡谷。
 
@@ -398,7 +501,7 @@ SkyGrid_v1/
 
 长按空格有音量条，松开却提示 `Chinese speech unavailable` 时，先看提示中的错误码。已复现的一组是 OneCore `0x80045040` 和桌面引擎 `0x80070005`。工作区里的 `skygrid.exe` 继承了低完整性标签，导致游戏进程在初始化语音引擎时无法访问所需的注册表资源。即使从资源管理器双击，Windows 也会按文件的低完整性标签启动它。[Windows 完整性级别说明](https://learn.microsoft.com/windows/win32/secauthz/mandatory-integrity-control)
 
-可用 `icacls .\build-gui\Release\skygrid.exe` 检查文件标签。若显示 `Low Mandatory Level`，关闭正在运行的 SkyGrid，从 Windows 开始菜单打开普通 PowerShell，进入 `SkyGrid_v1/` 后运行下面的命令。每次重新编译后再复制一次，以便启动最新版本。
+可用 `icacls .\build-gui\Release\skygrid.exe` 检查文件标签。若显示 `Low Mandatory Level`，关闭正在运行的 SkyGrid，从 Windows 开始菜单打开普通 PowerShell，进入仓库根目录 `SkyGrid/` 后运行下面的命令。每次重新编译后再复制一次，以便启动最新版本。
 
 ```powershell
 & {
@@ -444,6 +547,17 @@ SkyGrid_v1/
 | [设计说明书.md](设计说明书.md) | 需求追踪、领域模型、系统架构、设计模式、复杂度与验证记录 |
 | [training/HANDOFF.md](training/HANDOFF.md) | RL 观测/动作/奖励契约、基线评估、模型接回 GUI 的步骤 |
 | [examples/seed42.txt](examples/seed42.txt) | 早期版本 CLI 输出样例 |
+
+| 实验资料 | 内容 |
+| --- | --- |
+| [训练环境验收](docs/训练环境验收.md) | 环境 V2、观测与动作掩码、双进程回放 |
+| [IPPO 训练与验收](docs/IPPO训练与验收.md) | 安装依赖、短训、断点续训与检查点验证 |
+| [IPPO 正式训练与验证](docs/IPPO正式训练与验证.md) | 五组调参、权重选择和独立验证 |
+| [MAPPO 训练与验证](docs/MAPPO训练与验证.md) | 集中式训练、局部执行、全局信息隔离与模型选择 |
+| [双模型游戏接入验收](docs/双模型游戏接入验收.md) | 实机操作、模型导出、C++ 与 Python 的推理一致性 |
+| [策略对比实验](docs/策略对比实验.md) | 三张地图的换边对战、分阵营统计与实验限制 |
+| [策略对比工作簿（Excel）](outputs/01a26a3a-6a98-7e61-a5c3-fec0a8b7d822/SkyGrid-任务六.xlsx) | 三图总表、分图战绩、训练对照、逐局明细与训练日志 |
+| [实验数据目录](training/results/benchmark-v1/) | 7 份 CSV 和记录工具链、文件摘要的 `manifest.json` |
 
 ## 第三方依赖与许可
 
